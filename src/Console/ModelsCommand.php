@@ -1740,9 +1740,10 @@ class ModelsCommand extends Command
         $methodReflection = new \ReflectionMethod($type, 'get');
 
         $reflectionType = $this->getReturnTypeFromReflection($methodReflection);
+        $docBlockType = $this->getReturnTypeFromDocBlock($methodReflection);
 
-        if ($reflectionType === null) {
-            $reflectionType = $this->getReturnTypeFromDocBlock($methodReflection);
+        if ($reflectionType === null || ($docBlockType !== null && $this->isDocTypeRefiningNativeType((string) $docBlockType, $reflectionType))) {
+            $reflectionType = $docBlockType;
         }
 
         if ($reflectionType === 'static' || $reflectionType === '$this') {
@@ -1750,6 +1751,30 @@ class ModelsCommand extends Command
         }
 
         return $reflectionType;
+    }
+
+    /**
+     * Whether a PHPDoc type only adds precision to a native type, e.g. `array<string, int>|null` for `?array`.
+     */
+    protected function isDocTypeRefiningNativeType(string $docType, string $nativeType): bool
+    {
+        $baseTypes = function (string $type): array {
+            do {
+                $type = preg_replace('/<[^<>]*>|\{[^{}]*\}/', '', $type, -1, $count);
+            } while ($count > 0);
+
+            $types = array_map(function (string $type): string {
+                $type = strtolower(ltrim(trim($type), '\\'));
+
+                return in_array($type, ['list', 'non-empty-list', 'non-empty-array'], true) ? 'array' : $type;
+            }, explode('|', $type));
+            $types = array_unique($types);
+            sort($types);
+
+            return $types;
+        };
+
+        return $docType !== $nativeType && $baseTypes($docType) === $baseTypes($nativeType);
     }
 
     protected function getTypeInModel(object $model, ?string $type): ?string

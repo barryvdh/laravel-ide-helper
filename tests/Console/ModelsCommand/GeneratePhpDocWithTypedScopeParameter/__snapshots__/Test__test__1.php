@@ -48,6 +48,7 @@ use Illuminate\Database\Eloquent\Model;
  * @method static Builder<static>|Comment typed34(array<int, string>|string ...$values) Scope with a variadic parameter typed by its PHPDoc
  * @method static Builder<static>|Comment typed35(\Illuminate\Database\Eloquent\Collection<int, Comment> $value) Scope with a generic class parameter typed by its PHPDoc
  * @method static Builder<static>|Comment typed36(array $value) Scope with a PHPDoc describing another parameter
+ * @method static Builder<static>|Comment typed37(\Illuminate\Database\Eloquent\Collection<int, Comment>|string $value) Scope with a union parameter mixing a generic class and a scalar typed by its PHPDoc
  * @mixin \Eloquent
  */
 class Comment extends Model
@@ -345,5 +346,14 @@ class Comment extends Model
     protected function scopeTyped36(Builder $query, array $value)
     {
         $query->whereIn('type', $value);
+    }
+
+    /**
+     * @comment Scope with a union parameter mixing a generic class and a scalar typed by its PHPDoc
+     * @param Collection<int, Comment>|string $value
+     */
+    protected function scopeTyped37(Builder $query, Collection|string $value)
+    {
+        $query->where('type', $value);
     }
 }

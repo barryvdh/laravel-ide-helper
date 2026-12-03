@@ -304,4 +304,13 @@ class Comment extends Model
     {
         $query->whereIn('type', $value);
     }
+
+    /**
+     * @comment Scope with a union parameter mixing a generic class and a scalar typed by its PHPDoc
+     * @param Collection<int, Comment>|string $value
+     */
+    protected function scopeTyped37(Builder $query, Collection|string $value)
+    {
+        $query->where('type', $value);
+    }
 }

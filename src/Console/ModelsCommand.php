@@ -1935,14 +1935,16 @@ class ModelsCommand extends Command
                 continue;
             }
 
-            $type = $tag->getType();
-            if ($type === '') {
+            $types = array_filter($tag->getTypes(), fn (string $type) => $type !== '');
+            if ($types === []) {
                 return null;
             }
 
-            $typeParser = new PhpDocReturnTypeParser($type, $context->getNamespaceAliases());
+            return implode('|', array_map(function (string $type) use ($context) {
+                $typeParser = new PhpDocReturnTypeParser($type, $context->getNamespaceAliases());
 
-            return $typeParser->parse() ?? $type;
+                return $typeParser->parse() ?? $type;
+            }, $types));
         }
 
         return null;

@@ -210,6 +210,12 @@ Eloquent allows calling `where<Attribute>` on your models, e.g. `Post::whereTitl
 
 If for some reason it's undesired to have them generated (one for each column), you can disable this via config `write_model_magic_where` and setting it to `false`.
 
+#### Builder return types
+
+Query methods (`query()`, `newQuery()`, `newModelQuery()`), scopes, magic `where*` methods, soft delete methods and dedicated Eloquent builder methods are documented with a return type of e.g. `Builder<static>|Post`, so IDEs can suggest scopes when chaining.
+
+Static analysis tools like Larastan prefer the docblock over their own type inference, which turns the result into `Post|Builder<Post>`. You can write only the builder type (e.g. `Builder<static>`) by setting the config `write_model_in_builder_return_types` to `false`.
+
 #### Magic `*_count` and `*_exists` properties
 
 You may use the [`::withCount`](https://laravel.com/docs/master/eloquent-relationships#counting-related-models) and [`::withExists`](https://laravel.com/docs/master/eloquent-relationships#other-aggregate-functions) methods to count the number results from a relationship without actually loading them. Those results are then placed in attributes following the `<columnname>_count` and `<columnname>_exists` convention.

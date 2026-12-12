@@ -159,6 +159,29 @@ DOC;
     }
 
     /**
+     * Test that keywords are only converted when they are not a part of another name
+     */
+    public function testConvertKeywords()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setCallbacks');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $output = <<<'DOC'
+/**
+ * @param \Illuminate\Events\QueuedClosure|\Closure|callable $listener
+ * @param \Closure|(\Closure(\Closure): \Closure)|null $callback
+ * @param \Laravel\SerializableClosure\SerializableClosure[] $dynamicClosures
+ * @param mixed $args
+ * @static
+ */
+DOC;
+
+        $this->assertSame($output, $method->getDocComment(''));
+    }
+
+    /**
      * Test the output of a class when using class aliases for it
      */
     public function testClassAliases()
@@ -224,6 +247,17 @@ class ExampleClass
     }
 
     public function setSpecialChars($chars = "\$'\\")
+    {
+        return;
+    }
+
+    /**
+     * @param \Illuminate\Events\QueuedClosure|\Closure|callable $listener
+     * @param Closure|(Closure(\Closure): Closure)|null $callback
+     * @param \Laravel\SerializableClosure\SerializableClosure[] $dynamicClosures
+     * @param dynamic $args
+     */
+    public function setCallbacks($listener, $callback, $dynamicClosures, ...$args)
     {
         return;
     }

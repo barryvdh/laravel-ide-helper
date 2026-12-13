@@ -42,9 +42,10 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer create-project --prefer-dist laravel/laravel:${{ matrix.laravel }} --stability=dev --no-progress sample
+          composer create-project --no-install --prefer-dist laravel/laravel:${{ matrix.laravel }} --stability=dev --no-progress sample
           cd sample
           composer config minimum-stability dev
+          composer remove laravel/pint laravel/pao laravel/pail --no-update --dev
           composer update --prefer-stable --prefer-dist --no-progress
 
       - name: Add package from source

@@ -361,9 +361,9 @@ class Method
      */
     protected function convertKeywords($string)
     {
-        $string = str_replace('\Closure', 'Closure', $string);
-        $string = str_replace('Closure', '\Closure', $string);
-        $string = str_replace('dynamic', 'mixed', $string);
+        // Only replace whole words, not a part of a class or variable name
+        $string = preg_replace('/(?<![\w\\\\$])\\\\?Closure\b/', '\Closure', $string);
+        $string = preg_replace('/(?<![\w\\\\$])dynamic\b/', 'mixed', $string);
 
         return $string;
     }

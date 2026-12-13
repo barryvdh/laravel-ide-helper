@@ -82,6 +82,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Write the model in builder return types
+    |--------------------------------------------------------------------------
+    |
+    | Set to false to write `Builder<static>` instead of `Builder<static>|Model`
+    | as return type of query methods, scopes, magic where and builder methods.
+    | Recommended when using Larastan, as the union breaks its type inference.
+    |
+    */
+
+    'write_model_in_builder_return_types' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Write model relation count and exists properties
     |--------------------------------------------------------------------------
     |

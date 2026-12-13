@@ -114,6 +114,7 @@ class ModelsCommand extends Command
     protected $description = 'Generate autocompletion for models';
 
     protected $write_model_magic_where;
+    protected $write_model_in_builder_return_types = true;
     protected $write_model_relation_count_properties;
     protected $write_model_relation_exists_properties;
     protected $properties = [];
@@ -185,6 +186,8 @@ class ModelsCommand extends Command
         $this->phpstorm_noinspections = $this->option('phpstorm-noinspections');
         $this->write_model_magic_where = $this->laravel['config']->get('ide-helper.write_model_magic_where', true);
         $this->write_model_external_builder_methods = $this->laravel['config']->get('ide-helper.write_model_external_builder_methods', true);
+        $this->write_model_in_builder_return_types =
+            $this->laravel['config']->get('ide-helper.write_model_in_builder_return_types', true);
         $this->write_model_relation_count_properties =
             $this->laravel['config']->get('ide-helper.write_model_relation_count_properties', true);
         $this->write_model_relation_exists_properties =
@@ -637,9 +640,7 @@ class ModelsCommand extends Command
 
                 $this->setMethod(
                     Str::camel('where_' . $name),
-                    $this->getBuilderTypeInDestinationFile($model, $builderClass)
-                    . '|'
-                    . $this->getClassNameInDestinationFile($model, get_class($model)),
+                    $this->getMethodType($model, $builderClass),
                     ['$value']
                 );
             }
@@ -715,25 +716,17 @@ class ModelsCommand extends Command
                         $args = $this->getParameters($reflection);
                         //Remove the first ($query) argument
                         array_shift($args);
-                        $builder = $this->getBuilderTypeInDestinationFile(
-                            new ReflectionClass($model),
-                            get_class($model->newModelQuery())
+                        $this->setMethod(
+                            $name,
+                            $this->getMethodType($model, get_class($model->newModelQuery())),
+                            $args,
+                            $comment
                         );
-                        $modelName = $this->getClassNameInDestinationFile(
-                            new ReflectionClass($model),
-                            get_class($model)
-                        );
-                        $this->setMethod($name, $builder . '|' . $modelName, $args, $comment);
                     }
                 } elseif (in_array($method, ['query', 'newQuery', 'newModelQuery'])
                 ) {
                     if ($this->laravel['config']->get('ide-helper.write_query_methods', true)) {
-                        $builder = $this->getBuilderTypeInDestinationFile($model, get_class($model->newModelQuery()));
-
-                        $this->setMethod(
-                            $method,
-                            $builder . '|' . $this->getClassNameInDestinationFile($model, get_class($model))
-                        );
+                        $this->setMethod($method, $this->getMethodType($model, get_class($model->newModelQuery())));
                     }
 
                     if ($this->write_model_external_builder_methods) {
@@ -1097,9 +1090,13 @@ class ModelsCommand extends Command
 
     public function getMethodType(Model $model, string $classType)
     {
-        $modelName = $this->getClassNameInDestinationFile($model, get_class($model));
         $builder = $this->getBuilderTypeInDestinationFile($model, $classType);
-        return $builder . '|' . $modelName;
+
+        if (!$this->write_model_in_builder_return_types) {
+            return $builder;
+        }
+
+        return $builder . '|' . $this->getClassNameInDestinationFile($model, get_class($model));
     }
 
     /**
@@ -1612,11 +1609,10 @@ class ModelsCommand extends Command
     {
         $traits = class_uses_recursive($model);
         if (in_array('Illuminate\\Database\\Eloquent\\SoftDeletes', $traits)) {
-            $modelName = $this->getClassNameInDestinationFile($model, get_class($model));
-            $builder = $this->getClassNameInDestinationFile($model, \Illuminate\Database\Eloquent\Builder::class);
-            $this->setMethod('withTrashed', $builder . '<static>|' . $modelName, ['bool $withTrashed = true']);
-            $this->setMethod('withoutTrashed', $builder . '<static>|' . $modelName, []);
-            $this->setMethod('onlyTrashed', $builder . '<static>|' . $modelName, []);
+            $type = $this->getMethodType($model, \Illuminate\Database\Eloquent\Builder::class);
+            $this->setMethod('withTrashed', $type, ['bool $withTrashed = true']);
+            $this->setMethod('withoutTrashed', $type, []);
+            $this->setMethod('onlyTrashed', $type, []);
         }
     }
 
@@ -1815,7 +1811,7 @@ class ModelsCommand extends Command
 
         // after we have retrieved the builder's methods
         // get the class of the builder based on the FQCN option
-        $builderClassBasedOnFQCNOption = $this->getBuilderTypeInDestinationFile($model, get_class($model->newModelQuery()));
+        $type = $this->getMethodType($model, get_class($model->newModelQuery()));
 
         foreach ($newMethodsFromNewBuilder as $builderMethod) {
             $reflection = new \ReflectionMethod($fullBuilderClass, $builderMethod);
@@ -1823,7 +1819,7 @@ class ModelsCommand extends Command
 
             $this->setMethod(
                 $builderMethod,
-                $builderClassBasedOnFQCNOption . '|' . $this->getClassNameInDestinationFile($model, get_class($model)),
+                $type,
                 $args
             );
         }

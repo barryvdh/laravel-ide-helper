@@ -22,7 +22,7 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         php: [8.5, 8.4, 8.3, 8.2]
-        laravel: [12.x, 13.x, ~11.15]
+        laravel: [12.x, 13.x]
         stability: [prefer-lowest, prefer-stable]
         include:
           - os: windows-latest

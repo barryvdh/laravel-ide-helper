@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Barryvdh\LaravelIdeHelper\Tests;
 
 use Barryvdh\LaravelIdeHelper\Method;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\GenerateBasicPhpDocWithEnumDefaults\Enums\PostStatus;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PHPUnit\Framework\TestCase;
@@ -209,6 +210,32 @@ DOC;
         $this->assertSame('firstOr', $method->getName());
         $this->assertSame('\\' . EloquentBuilder::class, $method->getDeclaringClass());
     }
+
+    public function testObjectInitializerDefault()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setCreatedBefore');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $this->assertSame('$currentTime, $inclusive', $method->getParams(true));
+        $this->assertSame(['$currentTime', '$inclusive'], $method->getParams(false));
+        $this->assertSame('$currentTime = null, $inclusive = false', $method->getParamsWithDefault(true));
+        $this->assertSame(['$currentTime = null', '$inclusive = false'], $method->getParamsWithDefault(false));
+    }
+
+    public function testEnumDefault()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setStatus');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $this->assertSame('$status', $method->getParams(true));
+        $this->assertSame(['$status'], $method->getParams(false));
+        $this->assertSame('$status = \\' . PostStatus::class . '::Published', $method->getParamsWithDefault(true));
+        $this->assertSame(['$status = \\' . PostStatus::class . '::Published'], $method->getParamsWithDefault(false));
+    }
 }
 
 class ExampleClass
@@ -232,6 +259,16 @@ class ExampleClass
      * @return Application
      */
     public function getApplication()
+    {
+        return;
+    }
+
+    public function setCreatedBefore(\DateTimeInterface $currentTime = new \DateTime(), bool $inclusive = false)
+    {
+        return;
+    }
+
+    public function setStatus(PostStatus $status = PostStatus::Published)
     {
         return;
     }

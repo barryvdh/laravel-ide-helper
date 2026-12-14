@@ -408,6 +408,10 @@ class Method
                     //$default = $default;
                 } elseif (is_resource($default)) {
                     //skip to not fail
+                } elseif ($default instanceof \UnitEnum) {
+                    $default = '\\' . get_class($default) . '::' . $default->name;
+                } elseif (is_object($default)) {
+                    $default = 'null';
                 } else {
                     $default = var_export($default, true);
                 }

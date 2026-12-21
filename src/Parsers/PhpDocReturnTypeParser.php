@@ -32,18 +32,50 @@ class PhpDocReturnTypeParser
     public function parse(): string|null
     {
         $matches = [];
-        preg_match('/(\w+)(<.*>)/', $this->typeAlias, $matches);
-        $matchCount = count($matches);
+        preg_match('/^(\\\\?[\w\\\\]+)(<.*>)/s', trim($this->typeAlias), $matches);
 
-        if ($matchCount === 0 || $matchCount === 1) {
+        if (count($matches) < 3) {
             return null;
         }
 
-        if (empty($this->namespaceAliases[$matches[1]])) {
+        $class = $this->resolveClass($matches[1]);
+
+        if ($class === null) {
             return null;
         }
 
-        return $this->namespaceAliases[$matches[1]] . $this->parseTemplate($matches[2] ?? null);
+        return $class . $this->parseTemplate($matches[2] ?? null);
+    }
+
+    /**
+     * Resolve the class name of a generic type against the namespace
+     * aliases of the file it was declared in.
+     *
+     * A fully-qualified name (leading backslash) is already resolved and
+     * is returned as-is, even when its short name collides with an import.
+     * A partially-qualified name resolves through its first segment when
+     * that segment is an import alias. Anything else is left to the
+     * caller's own type resolution.
+     */
+    private function resolveClass(string $class): string|null
+    {
+        if (str_starts_with($class, '\\')) {
+            return $class;
+        }
+
+        if (!empty($this->namespaceAliases[$class])) {
+            return $this->namespaceAliases[$class];
+        }
+
+        if (str_contains($class, '\\')) {
+            [$firstSegment, $rest] = explode('\\', $class, 2);
+
+            if (!empty($this->namespaceAliases[$firstSegment])) {
+                return $this->namespaceAliases[$firstSegment] . '\\' . $rest;
+            }
+        }
+
+        return null;
     }
 
     /**

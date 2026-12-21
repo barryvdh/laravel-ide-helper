@@ -373,6 +373,12 @@ app(App\SomeClass::class);
 
 You can change the generated filename via the config `meta_filename`. This can be useful for cases where you want to take advantage of PhpStorm's support of the _directory_ `.phpstorm.meta.php/`: all files placed there are parsed, should you want to provide additional files to PhpStorm.
 
+Set `meta_views` to `false` to leave the view names out of the meta file, for example when another plugin already provides view completion:
+
+```php
+'meta_views' => false,
+```
+
 ## License
 
 The Laravel IDE Helper Generator is open-sourced software licensed under the [MIT license](http://opensource.org/licenses/MIT)

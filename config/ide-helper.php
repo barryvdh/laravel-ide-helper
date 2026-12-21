@@ -38,6 +38,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Write meta views
+    |--------------------------------------------------------------------------
+    |
+    | Set to false to leave the views out of the generated PhpStorm meta file,
+    | e.g. when another plugin already provides view name completion.
+    |
+    */
+
+    'meta_views' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Fluent helpers
     |--------------------------------------------------------------------------
     |

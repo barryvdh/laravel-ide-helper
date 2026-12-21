@@ -1085,6 +1085,21 @@ class ModelsCommand extends Command
         }
     }
 
+    /**
+     * Remove a property from the generated DocBlock.
+     *
+     * Model hooks run after the properties are generated, so they can use
+     * this to drop properties of inherited casts or columns the model does
+     * not actually have. The counterpart of setProperty(), as unsetMethod()
+     * is to setMethod().
+     *
+     * @param string $name
+     */
+    public function unsetProperty($name)
+    {
+        unset($this->properties[$name]);
+    }
+
     public function unsetMethod($name)
     {
         foreach ($this->methods as $k => $v) {

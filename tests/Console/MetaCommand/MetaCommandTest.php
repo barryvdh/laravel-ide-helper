@@ -43,6 +43,49 @@ class MetaCommandTest extends TestCase
         self::assertStringContainsString('override(', $this->mockFilesystemOutput);
     }
 
+    public function testViewsAreWrittenByDefault(): void
+    {
+        $this->runMetaCommand();
+
+        self::assertStringContainsString("registerArgumentsSet('views'", $this->mockFilesystemOutput);
+        self::assertStringContainsString('expectedArguments(\view()', $this->mockFilesystemOutput);
+    }
+
+    public function testViewsCanBeExcluded(): void
+    {
+        $this->app['config']->set('ide-helper.meta_views', false);
+
+        $this->runMetaCommand();
+
+        self::assertStringNotContainsString("registerArgumentsSet('views'", $this->mockFilesystemOutput);
+        self::assertStringNotContainsString('expectedArguments(\view()', $this->mockFilesystemOutput);
+        self::assertStringNotContainsString(
+            'expectedArguments(\Illuminate\Support\Facades\View::make()',
+            $this->mockFilesystemOutput
+        );
+        // The rest of the meta file is still written.
+        self::assertStringContainsString("registerArgumentsSet('routes'", $this->mockFilesystemOutput);
+    }
+
+    private function runMetaCommand(): void
+    {
+        /** @var Filesystem|MockInterface $mockFileSystem */
+        $mockFileSystem = $this->app->make(Filesystem::class);
+        $this->instance(Filesystem::class, $mockFileSystem);
+
+        $mockFileSystem
+            ->shouldReceive('getRequire')
+            ->andReturnUsing(function ($__path, $__data = []) {
+                return (static function () use ($__path, $__data) {
+                    extract($__data, EXTR_SKIP);
+
+                    return require $__path;
+                })();
+            });
+
+        $this->artisan('ide-helper:meta');
+    }
+
     public function testUnregisterAutoloader(): void
     {
         $current = spl_autoload_functions();

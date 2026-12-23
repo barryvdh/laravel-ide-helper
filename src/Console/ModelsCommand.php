@@ -626,7 +626,7 @@ class ModelsCommand extends Command
                 $name,
                 $this->getTypeInModel($model, $type),
                 true,
-                true,
+                !isset($column['generation']),
                 $column['comment'],
                 $column['nullable']
             );

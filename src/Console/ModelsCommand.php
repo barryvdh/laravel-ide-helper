@@ -903,6 +903,14 @@ class ModelsCommand extends Command
                                         $comment,
                                         $this->isRelationNullable($relation, $relationObj)
                                     );
+                                    if ($this->write_model_relation_exists_properties) {
+                                        $this->setProperty(
+                                            Str::snake($method) . '_exists',
+                                            'bool|null',
+                                            true,
+                                            false
+                                        );
+                                    }
                                 }
                             }
                         }

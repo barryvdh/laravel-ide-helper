@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property-read int|null $relation_has_many_count
  * @property-read bool|null $relation_has_many_exists
  * @property-read Simple|null $relationHasOne Others relations.
+ * @property-read bool|null $relation_has_one_exists
  * @property-read Model|\Eloquent $relationMorphTo MorphTo relations.
  * @property-write mixed $first_name Set the user's first name.
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Simple active() Scope a query to only include active users.

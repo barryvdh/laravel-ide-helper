@@ -14,9 +14,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $nullable_column_with_foreign_key_constraint
  * @property int|null $nullable_column_with_no_foreign_key_constraint
  * @property-read BelongsToVariation $notNullColumnWithForeignKeyConstraint
+ * @property-read bool|null $not_null_column_with_foreign_key_constraint_exists
  * @property-read BelongsToVariation|null $notNullColumnWithNoForeignKeyConstraint
+ * @property-read bool|null $not_null_column_with_no_foreign_key_constraint_exists
  * @property-read BelongsToVariation|null $nullableColumnWithForeignKeyConstraint
+ * @property-read bool|null $nullable_column_with_foreign_key_constraint_exists
  * @property-read BelongsToVariation|null $nullableColumnWithNoForeignKeyConstraint
+ * @property-read bool|null $nullable_column_with_no_foreign_key_constraint_exists
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BelongsToVariation newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BelongsToVariation newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BelongsToVariation query()
@@ -65,8 +69,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $nullable_column_with_foreign_key_constraint
  * @property int|null $nullable_column_with_no_foreign_key_constraint
  * @property-read CompositeBelongsToVariation $bothNonNullableWithForeignKeyConstraint
+ * @property-read bool|null $both_non_nullable_with_foreign_key_constraint_exists
  * @property-read CompositeBelongsToVariation|null $nonNullableMixedWithoutForeignKeyConstraint
+ * @property-read bool|null $non_nullable_mixed_without_foreign_key_constraint_exists
  * @property-read CompositeBelongsToVariation|null $nullableMixedWithForeignKeyConstraint
+ * @property-read bool|null $nullable_mixed_with_foreign_key_constraint_exists
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CompositeBelongsToVariation newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CompositeBelongsToVariation newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CompositeBelongsToVariation query()
@@ -130,7 +137,9 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 /**
  * @property int $id
  * @property-read Simple|null $relationBelongsTo
+ * @property-read bool|null $relation_belongs_to_exists
  * @property-read AnotherModel|null $relationBelongsToInAnotherNamespace
+ * @property-read bool|null $relation_belongs_to_in_another_namespace_exists
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Simple> $relationBelongsToMany
  * @property-read int|null $relation_belongs_to_many_count
  * @property-read bool|null $relation_belongs_to_many_exists
@@ -141,15 +150,19 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @property-read int|null $relation_belongs_to_many_with_sub_another_count
  * @property-read bool|null $relation_belongs_to_many_with_sub_another_exists
  * @property-read AnotherModel|null $relationBelongsToSameNameAsColumn
+ * @property-read bool|null $relation_belongs_to_same_name_as_column_exists
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Simple> $relationHasMany
  * @property-read int|null $relation_has_many_count
  * @property-read bool|null $relation_has_many_exists
  * @property-read Simple|null $relationHasOne
+ * @property-read bool|null $relation_has_one_exists
  * @property-read Simple $relationHasOneWithDefault
+ * @property-read bool|null $relation_has_one_with_default_exists
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Simple> $relationMorphMany
  * @property-read int|null $relation_morph_many_count
  * @property-read bool|null $relation_morph_many_exists
  * @property-read Simple|null $relationMorphOne
+ * @property-read bool|null $relation_morph_one_exists
  * @property-read Model|\Eloquent $relationMorphTo
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Simple> $relationMorphedByMany
  * @property-read int|null $relation_morphed_by_many_count
@@ -162,7 +175,9 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @property-read int|null $relation_sample_to_any_relation_type_count
  * @property-read bool|null $relation_sample_to_any_relation_type_exists
  * @property-read Simple $relationSampleToBadlyNamedNotManyRelation
+ * @property-read bool|null $relation_sample_to_badly_named_not_many_relation_exists
  * @property-read Simple $relationSampleToManyRelationType
+ * @property-read bool|null $relation_sample_to_many_relation_type_exists
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Simple newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Simple newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Simple query()

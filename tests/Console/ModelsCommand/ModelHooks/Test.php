@@ -9,6 +9,7 @@ use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\AbstractModelsCommand;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\ModelHooks\Hooks\CustomMethod;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\ModelHooks\Hooks\CustomProperty;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\ModelHooks\Hooks\UnsetMethod;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\ModelHooks\Hooks\UnsetProperty;
 
 class Test extends AbstractModelsCommand
 {
@@ -26,6 +27,7 @@ class Test extends AbstractModelsCommand
                 CustomProperty::class,
                 CustomMethod::class,
                 UnsetMethod::class,
+                UnsetProperty::class,
             ],
         ]);
     }

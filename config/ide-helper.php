@@ -38,6 +38,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Write meta views
+    |--------------------------------------------------------------------------
+    |
+    | Set to false to leave the views out of the generated PhpStorm meta file,
+    | e.g. when another plugin already provides view name completion.
+    |
+    */
+
+    'meta_views' => true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | PhpStorm meta relative config keys
+    |--------------------------------------------------------------------------
+    |
+    | Write config keys that start with the base path (e.g. the absolute path
+    | in 'filesystems.links') relative to it, with forward slashes, so the meta
+    | file is the same on every machine and OS. Set to false to keep the
+    | absolute path in those keys.
+    |
+    */
+
+    'meta_relative_config_keys' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Fluent helpers
     |--------------------------------------------------------------------------
     |
@@ -46,6 +72,19 @@ return [
     */
 
     'include_fluent' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Complete stub generation
+    |--------------------------------------------------------------------------
+    |
+    | Set to true to generate complete class stubs including all methods,
+    | can also detail the classes with an array; e.g.
+    | `[\Illuminate\Http\Request::class]`
+    |
+    */
+
+    'include_complete_stubs' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -79,6 +118,19 @@ return [
     */
 
     'write_model_external_builder_methods' => true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Write the model in builder return types
+    |--------------------------------------------------------------------------
+    |
+    | Set to false to write `Builder<static>` instead of `Builder<static>|Model`
+    | as return type of query methods, scopes, magic where and builder methods.
+    | Recommended when using Larastan, as the union breaks its type inference.
+    |
+    */
+
+    'write_model_in_builder_return_types' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -343,6 +395,9 @@ return [
     | When set to true (default), this option enforces nullable Eloquent relationships.
     | However, in cases where the application logic ensures the presence of related
     | records it may be desirable to set this option to false to avoid unwanted null warnings.
+    |
+    | Polymorphic (morphTo) keys never have a foreign key constraint, so they follow
+    | the same rule.
     |
     | Default: true
     | A not null column with no foreign key constraint will have a "nullable" relationship.

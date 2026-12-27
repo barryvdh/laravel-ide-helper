@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         php: [8.5, 8.4, 8.3, 8.2]
-        laravel: [11.x, 12.x, 13.x]
+        laravel: [12.x, 13.x]
         exclude:
           - laravel: 13.x
             php: 8.2
@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: src
 
@@ -42,9 +42,10 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer create-project --prefer-dist laravel/laravel:${{ matrix.laravel }} --stability=dev --no-progress sample
+          composer create-project --no-install --no-scripts --no-scripts --prefer-dist laravel/laravel:${{ matrix.laravel }} --stability=dev --no-progress sample
           cd sample
           composer config minimum-stability dev
+          composer remove laravel/pint laravel/pao laravel/pail --no-update --dev
           composer update --prefer-stable --prefer-dist --no-progress
 
       - name: Add package from source

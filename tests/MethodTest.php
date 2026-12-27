@@ -73,6 +73,11 @@ DOC;
  * @static
  */
 DOC;
+        // Laravel 13 dropped `@param` tags that only repeat the native type
+        if (!str_contains($reflectionMethod->getDocComment(), '$values')) {
+            $output = str_replace(" * @param array \$values\n", '', $output);
+        }
+
         $this->assertSame($output, $method->getDocComment(''));
         $this->assertSame('upsert', $method->getName());
         $this->assertSame('\\' . EloquentBuilder::class, $method->getDeclaringClass());

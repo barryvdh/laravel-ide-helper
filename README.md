@@ -20,6 +20,7 @@ The 3.x branch supports Laravel 10 and later. For older version, use the 2.x rel
     - [Model Directories](#model-directories)
     - [Ignore Models](#ignore-models)
     - [Model Hooks](#model-hooks)
+    - [Model Connection Resolver](#model-connection-resolver)
   - [Automatic PHPDocs generation for Laravel Fluent methods](#automatic-phpdocs-generation-for-laravel-fluent-methods)
   - [Auto-completion for factory builders](#auto-completion-for-factory-builders)
   - [PhpStorm Meta for Container instances](#phpstorm-meta-for-container-instances)
@@ -335,6 +336,40 @@ class MyCustomHook implements ModelHookInterface
  * @property integer $id
  * @property-read string $custom
 ```
+
+#### Model Connection Resolver
+
+If your application uses dynamic database connections or schemas, for example a multi-tenant setup where each tenant has its own PostgreSQL schema, you can configure a resolver that fires before each model's table columns are introspected, giving you a chance to point the connection at the right place.
+
+Set `model_connection_resolver` in the config to a class implementing `ModelConnectionResolverInterface`:
+
+```php
+'model_connection_resolver' => App\Support\IdeHelper\MyConnectionResolver::class,
+```
+
+The class must implement two methods:
+
+```php
+use Barryvdh\LaravelIdeHelper\Contracts\ModelConnectionResolverInterface;
+use Illuminate\Database\Eloquent\Model;
+
+class MyConnectionResolver implements ModelConnectionResolverInterface
+{
+    public function resolve(Model $model): void
+    {
+        // Called before getPropertiesFromTable().
+        // Set your connection, search_path, or any other context here.
+    }
+
+    public function after(Model $model): void
+    {
+        // Called after getPropertiesFromTable().
+        // Revert whatever you changed in resolve().
+    }
+}
+```
+
+The resolver is instantiated once per command run. `after()` is also called when reading the table fails.
 
 ### Automatic PHPDocs generation for Laravel Fluent methods
 

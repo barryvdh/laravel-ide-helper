@@ -1333,6 +1333,8 @@ class ModelsCommand extends Command
                     //$default = $default;
                 } elseif ($default instanceof \UnitEnum) {
                     $default = '\\' . get_class($default) . '::' . $default->name;
+                } elseif (is_object($default)) {
+                    $default = 'null';
                 } else {
                     $default = "'" . trim($default) . "'";
                 }

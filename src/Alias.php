@@ -31,6 +31,7 @@ class Alias
     protected $alias;
     /** @psalm-var class-string $facade */
     protected $facade;
+    protected $completeStub = false;
     protected $extends = null;
     protected $extendsClass = null;
     protected $extendsNamespace = null;
@@ -80,6 +81,11 @@ class Alias
         }
 
         $this->valid = true;
+        $this->completeStub = $config->get('ide-helper.include_complete_stubs', false);
+        if (is_array($this->completeStub)) {
+            $completeStubs = array_map(fn ($class) => ltrim($class, '\\'), $this->completeStub);
+            $this->completeStub = in_array(ltrim($this->root, '\\'), $completeStubs, true);
+        }
 
         $this->addClass($this->root);
         $this->detectFake();
@@ -418,7 +424,7 @@ class Alias
                     if (!isset($this->usedMethods[$method->name])) {
                         // Only add the methods to the output when the root is not the same as the class.
                         // And don't add the __*() methods
-                        if ($this->extends !== $class && substr($method->name, 0, 2) !== '__') {
+                        if (($this->extends !== $class || $this->completeStub) && substr($method->name, 0, 2) !== '__') {
                             $this->methods[] = new Method(
                                 $method,
                                 $reflection,
@@ -436,7 +442,8 @@ class Alias
 
             // Check if the class is macroable
             // (Eloquent\Builder is also macroable but doesn't use Macroable trait)
-            if ($class === EloquentBuilder::class || in_array(Macroable::class, $reflection->getTraitNames())) {
+            $traits = class_uses_recursive($class);
+            if ($class === EloquentBuilder::class || isset($traits[Macroable::class])) {
                 $properties = $reflection->getStaticProperties();
                 $macros = isset($properties['macros']) ? $properties['macros'] : [];
                 foreach ($macros as $macro_name => $macro_func) {

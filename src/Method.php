@@ -361,9 +361,9 @@ class Method
      */
     protected function convertKeywords($string)
     {
-        $string = str_replace('\Closure', 'Closure', $string);
-        $string = str_replace('Closure', '\Closure', $string);
-        $string = str_replace('dynamic', 'mixed', $string);
+        // Only replace whole words, not a part of a class or variable name
+        $string = preg_replace('/(?<![\w\\\\$])\\\\?Closure\b/', '\Closure', $string);
+        $string = preg_replace('/(?<![\w\\\\$])dynamic\b/', 'mixed', $string);
 
         return $string;
     }
@@ -380,6 +380,29 @@ class Method
         }
 
         return false;
+    }
+
+    /**
+     * Export an array default value on a single line, so it can also be used in a `@method` tag
+     */
+    public static function exportArray(array $array): string
+    {
+        $isList = array_is_list($array);
+        $items = [];
+
+        foreach ($array as $key => $value) {
+            if (is_array($value)) {
+                $item = static::exportArray($value);
+            } elseif ($value === null || (is_object($value) && !$value instanceof \UnitEnum)) {
+                $item = 'null';
+            } else {
+                $item = var_export($value, true);
+            }
+
+            $items[] = $isList ? $item : var_export($key, true) . ' => ' . $item;
+        }
+
+        return '[' . implode(', ', $items) . ']';
     }
 
     /**
@@ -401,13 +424,17 @@ class Method
                 if (is_bool($default)) {
                     $default = $default ? 'true' : 'false';
                 } elseif (is_array($default)) {
-                    $default = '[]';
+                    $default = static::exportArray($default);
                 } elseif (is_null($default)) {
                     $default = 'null';
                 } elseif (is_int($default)) {
                     //$default = $default;
                 } elseif (is_resource($default)) {
                     //skip to not fail
+                } elseif ($default instanceof \UnitEnum) {
+                    $default = '\\' . get_class($default) . '::' . $default->name;
+                } elseif (is_object($default)) {
+                    $default = 'null';
                 } else {
                     $default = var_export($default, true);
                 }

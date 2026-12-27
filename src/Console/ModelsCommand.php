@@ -603,6 +603,17 @@ class ModelsCommand extends Command
     }
 
     /**
+     * Laravel converts the name in a magic where to snake case, so it only works when that results in the column name.
+     * For example, `whereCreatedAt()` always uses `created_at`, also when the column is called `createdAt`.
+     */
+    protected function supportsMagicWhere(string $column): bool
+    {
+        $name = substr(Str::camel('where_' . $column), strlen('where'));
+
+        return strcasecmp(Str::snake($name), $column) === 0;
+    }
+
+    /**
      * Load the properties from the database table.
      *
      * @param Model $model
@@ -656,7 +667,7 @@ class ModelsCommand extends Command
                 $column['comment'],
                 $column['nullable']
             );
-            if ($this->write_model_magic_where) {
+            if ($this->write_model_magic_where && $this->supportsMagicWhere($name)) {
                 $builderClass = $this->write_model_external_builder_methods
                     ? get_class($model->newModelQuery())
                     : '\Illuminate\Database\Eloquent\Builder';

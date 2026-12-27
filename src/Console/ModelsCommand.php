@@ -128,6 +128,7 @@ class ModelsCommand extends Command
     protected $phpstorm_noinspections;
     protected $write_model_external_builder_methods;
     protected ?ModelConnectionResolverInterface $connectionResolver = null;
+    protected bool $runningModelHooks = false;
     /**
      * @var array<string, \SplFileObject>
      */
@@ -1082,6 +1083,9 @@ class ModelsCommand extends Command
             $this->properties[$name]['type'] = 'mixed';
             $this->properties[$name]['read'] = false;
             $this->properties[$name]['write'] = false;
+            $this->properties[$name]['comment'] = (string) $comment;
+        } elseif ($this->runningModelHooks && (string) $comment !== '') {
+            // Only hooks can replace the comment of an existing property
             $this->properties[$name]['comment'] = (string) $comment;
         }
         if ($type !== null) {
@@ -2242,7 +2246,13 @@ class ModelsCommand extends Command
                 );
             }
 
-            $hookInstance->run($this, $model);
+            $this->runningModelHooks = true;
+
+            try {
+                $hookInstance->run($this, $model);
+            } finally {
+                $this->runningModelHooks = false;
+            }
         }
     }
 

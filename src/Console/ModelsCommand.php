@@ -784,11 +784,14 @@ class ModelsCommand extends Command
                     $begin = strpos($code, 'function(');
                     $code = substr($code, $begin, strrpos($code, '}') - $begin + 1);
 
+                    // Compare every part of a union type, e.g. `HasMany|PostQueryBuilder`
+                    $returnTypes = array_map(fn ($part) => ltrim($part, '\\'), explode('|', (string)$type));
+
                     foreach (
                         $this->getRelationTypes() as $relation => $impl
                     ) {
                         $search = '$this->' . $relation . '(';
-                        if (stripos($code, $search) || ltrim($impl, '\\') === ltrim((string)$type, '\\')) {
+                        if (stripos($code, $search) || in_array(ltrim($impl, '\\'), $returnTypes, true)) {
                             //Resolve the relation's model to a Relation object.
                             if ($reflection->getNumberOfParameters()) {
                                 continue;

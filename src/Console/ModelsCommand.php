@@ -1997,13 +1997,21 @@ class ModelsCommand extends Command
     protected function getParamType(\ReflectionMethod $method, \ReflectionParameter $parameter, ?object $model = null): ?string
     {
         if ($paramType = $parameter->getType()) {
-            if ($docType = $this->getParamTypeFromDocBlock($method, $parameter)) {
-                return $paramType->allowsNull() && !$this->isNullableDocType($docType)
-                    ? $docType . '|null'
-                    : $docType;
-            }
-
             $types = $this->extractReflectionTypes($paramType);
+
+            if ($docType = $this->getParamTypeFromDocBlock($method, $parameter)) {
+                $nativeType = implode('|', $types);
+
+                if ($paramType->allowsNull()) {
+                    $nativeType = $this->withNull($nativeType);
+                    $docType = $this->withNull($docType);
+                }
+
+                // Type aliases and unrelated types can't be used, so only accept a more precise version of the native type
+                if ($this->isDocTypeRefiningNativeType($docType, $nativeType)) {
+                    return $docType;
+                }
+            }
 
             if ($model !== null) {
                 $types = array_map(
@@ -2124,11 +2132,11 @@ class ModelsCommand extends Command
         return null;
     }
 
-    protected function isNullableDocType(string $type): bool
+    protected function withNull(string $type): string
     {
-        return str_starts_with($type, '?')
-            || in_array('null', explode('|', $type), true)
-            || $type === 'mixed';
+        $type = ltrim($type, '?');
+
+        return $type === 'mixed' || in_array('null', explode('|', $type), true) ? $type : $type . '|null';
     }
 
     protected function extractReflectionTypes(ReflectionType $reflection_type): array

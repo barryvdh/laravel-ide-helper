@@ -313,4 +313,22 @@ class Comment extends Model
     {
         $query->where('type', $value);
     }
+
+    /**
+     * @comment Scope with a type alias as PHPDoc type
+     * @param CommentFilters $value
+     */
+    protected function scopeTyped38(Builder $query, array $value)
+    {
+        $query->whereIn('type', $value);
+    }
+
+    /**
+     * @comment Scope with a PHPDoc type that contradicts the native type
+     * @param array<int, string> $value
+     */
+    protected function scopeTyped39(Builder $query, string $value)
+    {
+        $query->where('type', $value);
+    }
 }

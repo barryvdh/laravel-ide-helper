@@ -22,7 +22,6 @@ The 3.x branch supports Laravel 10 and later. For older version, use the 2.x rel
     - [Model Hooks](#model-hooks)
     - [Model Connection Resolver](#model-connection-resolver)
   - [Automatic PHPDocs generation for Laravel Fluent methods](#automatic-phpdocs-generation-for-laravel-fluent-methods)
-  - [Auto-completion for factory builders](#auto-completion-for-factory-builders)
   - [PhpStorm Meta for Container instances](#phpstorm-meta-for-container-instances)
 - [License](#license)
 
@@ -386,18 +385,6 @@ After publishing vendor, simply change the `include_fluent` line in your `config
 ```
 
 Then run `php artisan ide-helper:generate`, you will now see all Fluent methods recognized by your IDE.
-
-### Auto-completion for factory builders
-
-If you would like the `factory()->create()` and `factory()->make()` methods to return the correct model class,
-you can enable custom factory builders with the `include_factory_builders` line in your `config/ide-helper.php` file.
-Deprecated for Laravel 8 or latest.
-
-```php
-'include_factory_builders' => true,
-```
-
-For this to work, you must also publish the PhpStorm Meta file (see below).
 
 ## PhpStorm Meta for Container instances
 

@@ -245,6 +245,39 @@ class Alias
     }
 
     /**
+     * Get the constructor, when the generated class would otherwise hide it.
+     */
+    public function getConstructor(): ?Method
+    {
+        // Facades are never instantiated
+        if (!$this->root || $this->root !== $this->extends) {
+            return null;
+        }
+
+        $reflection = new ReflectionClass($this->root);
+        $constructor = $reflection->getConstructor();
+
+        if (!$constructor || !$constructor->isPublic()) {
+            return null;
+        }
+
+        // An inherited constructor is still visible when the generated class extends the parent
+        if ($this->shouldExtendParentClass() && $constructor->getDeclaringClass()->getName() !== $reflection->getName()) {
+            return null;
+        }
+
+        return new Method(
+            $constructor,
+            $reflection,
+            null,
+            $this->interfaces,
+            $this->classAliases,
+            [],
+            $this->getTemplateNames()
+        );
+    }
+
+    /**
      * Detect class returned by ::fake()
      */
     protected function detectFake()

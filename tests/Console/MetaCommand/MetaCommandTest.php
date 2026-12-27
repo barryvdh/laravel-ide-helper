@@ -52,6 +52,10 @@ class MetaCommandTest extends TestCase
         self::assertStringContainsString("'courier::messages.footer'", $this->mockFilesystemOutput);
         self::assertStringNotContainsString('courier.en.messages', $this->mockFilesystemOutput);
 
+        // JSON translations can have a numeric key, but it has to stay a string
+        self::assertStringContainsString("'Welcome back'", $this->mockFilesystemOutput);
+        self::assertStringContainsString("'404'", $this->mockFilesystemOutput);
+
         // Keys that exist in more than one locale are only added once
         self::assertSame(1, substr_count($this->mockFilesystemOutput, "'courier::messages.welcome'"));
     }

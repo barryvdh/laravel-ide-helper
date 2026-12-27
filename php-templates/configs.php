@@ -1,18 +1,23 @@
 <?php
 
-$local = collect(glob(config_path('/*.php')))
-    ->merge(glob(config_path('**/*.php')))
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Finder\SplFileInfo;
+
+$local = collect(is_dir(config_path()) ? File::allFiles(config_path()) : [])
+    ->filter(fn (SplFileInfo $file) => $file->getExtension() === 'php')
+    ->map(fn (SplFileInfo $file) => $file->getPathname())
     ->map(fn ($path) => [
-        (string) Illuminate\Support\Str::of($path)
-            ->replace([config_path('/'), '.php'], '')
-            ->replace('/', '.'),
+        (string) str($path)
+            ->replace([config_path(DIRECTORY_SEPARATOR), '.php'], '')
+            ->replace(DIRECTORY_SEPARATOR, '.'),
         $path,
     ]);
 
 $vendor = collect(glob(base_path('vendor/**/**/config/*.php')))->map(fn (
     $path
 ) => [
-    (string) Illuminate\Support\Str::of($path)
+    (string) str($path)
         ->afterLast('/config/')
         ->replace('.php', '')
         ->replace('/', '.'),
@@ -24,23 +29,23 @@ $configPaths = $local
     ->groupBy(0)
     ->map(fn ($items) => $items->pluck(1));
 
-$cachedContents = [];
-$cachedParsed = [];
-
 function vsCodeGetConfigValue($value, $key, $configPaths)
 {
+    static $cachedParsed = [];
+
     $parts = explode('.', $key);
     $toFind = $key;
     $found = null;
 
     while (count($parts) > 0) {
-        array_pop($parts);
         $toFind = implode('.', $parts);
 
         if ($configPaths->has($toFind)) {
             $found = $toFind;
             break;
         }
+
+        array_pop($parts);
     }
 
     if ($found === null) {
@@ -54,10 +59,9 @@ function vsCodeGetConfigValue($value, $key, $configPaths)
         $file = $configPaths->get($found)[0];
     } else {
         foreach ($configPaths->get($found) as $path) {
-            $cachedContents[$path] ??= file_get_contents($path);
-            $cachedParsed[$path] ??= token_get_all($cachedContents[$path]);
+            $cachedParsed[$path] ??= token_get_all(file_get_contents($path));
 
-            $keysToFind = Illuminate\Support\Str::of($key)
+            $keysToFind = str($key)
                 ->replaceFirst($found, '')
                 ->ltrim('.')
                 ->explode('.');
@@ -120,12 +124,34 @@ function vsCodeGetConfigValue($value, $key, $configPaths)
     return [
         'name' => $key,
         'value' => $value,
-        'file' => $file === null ? null : str_replace(base_path('/'), '', $file),
+        'file' => $file === null ? null : str_replace(base_path(DIRECTORY_SEPARATOR), '', $file),
         'line' => $line,
     ];
 }
 
-return collect(Illuminate\Support\Arr::dot(config()->all()))
+function vsCodeUnpackDottedKey($value, $key)
+{
+    $arr = [$key => $value];
+    $parts = explode('.', $key);
+    array_pop($parts);
+
+    while (count($parts)) {
+        $parent = implode('.', $parts);
+
+        // A key can also contain a dot itself, e.g. a domain or path
+        if (config()->has($parent)) {
+            $arr[$parent] = [];
+        }
+
+        array_pop($parts);
+    }
+
+    return $arr;
+}
+
+return collect(Arr::dot(config()->all()))
+    ->mapWithKeys(fn ($value, $key) => vsCodeUnpackDottedKey($value, $key))
     ->map(fn ($value, $key) => vsCodeGetConfigValue($value, $key, $configPaths))
     ->filter()
+    ->unique('name')
     ->values();

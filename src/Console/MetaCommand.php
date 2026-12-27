@@ -136,7 +136,7 @@ class MetaCommand extends Command
 
         $this->unregisterClassAutoloadExceptions($ourAutoloader);
 
-        $configValues = $this->loadTemplate('configs')->pluck('value', 'name')->map(function ($value, $key) {
+        $configValues = $this->getConfigs()->pluck('value', 'name')->map(function ($value, $key) {
             return gettype($value);
         });
 
@@ -217,22 +217,38 @@ class MetaCommand extends Command
 
     protected function getExpectedArgumentSets()
     {
-        return [
+        $argumentSets = [
             'auth' => $this->loadTemplate('auth')->keys()->filter()->toArray(),
-            'configs' => $this->loadTemplate('configs')->pluck('name')->filter()->toArray(),
+            'configs' => $this->getConfigs()->pluck('name')->filter()->toArray(),
             'middleware' => $this->loadTemplate('middleware')->keys()->filter()->toArray(),
             'routes' => $this->loadTemplate('routes')->pluck('name')->filter()->toArray(),
             'views' => $this->loadTemplate('views')->pluck('key')->filter()->map(function ($value) {
                 return (string) $value;
             })->toArray(),
-            'translations' => $this->loadTemplate('translations')->filter()->keys()->toArray(),
+            'translations' => $this->loadTemplate('translations')->filter()->keys()->map(function ($key) {
+                return (string) $key;
+            })->toArray(),
             'env' => $this->getEnv(),
         ];
+
+        if (!$this->shouldWriteMetaViews()) {
+            unset($argumentSets['views']);
+        }
+
+        return $argumentSets;
+    }
+
+    /**
+     * Whether the views are written to the meta file.
+     */
+    protected function shouldWriteMetaViews(): bool
+    {
+        return (bool) $this->config->get('ide-helper.meta_views', true);
     }
 
     protected function getExpectedArguments()
     {
-        return [
+        $arguments = [
             [
                 'class' => '\Illuminate\Support\Facades\Gate',
                 'method' => [
@@ -320,6 +336,45 @@ class MetaCommand extends Command
                 'argumentSet' => 'env',
             ],
         ];
+
+        if (!$this->shouldWriteMetaViews()) {
+            $arguments = array_values(array_filter($arguments, function (array $argument): bool {
+                return ($argument['argumentSet'] ?? null) !== 'views';
+            }));
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * Get the config entries from the configs template, with a base path at the start of a
+     * key segment made relative (when enabled), so the keys don't depend on where the app lives.
+     * The relative path uses forward slashes, so the keys are the same on every OS, and is
+     * '.' for the base path itself ('./' with a trailing separator).
+     *
+     * @return Collection
+     */
+    protected function getConfigs()
+    {
+        $configs = $this->loadTemplate('configs');
+
+        if (!$this->config->get('ide-helper.meta_relative_config_keys', true)) {
+            return $configs;
+        }
+
+        $pattern = '/(^|\.)' . preg_quote(rtrim(base_path(), '/\\'), '/') . '([\/\\\\].*)?$/s';
+
+        return $configs->map(function ($config) use ($pattern) {
+            if (isset($config['name'])) {
+                $config['name'] = preg_replace_callback($pattern, function ($matches) {
+                    $suffix = str_replace('\\', '/', $matches[2] ?? '');
+
+                    return $matches[1] . ($suffix === '' || $suffix === '/' ? '.' . $suffix : substr($suffix, 1));
+                }, $config['name']);
+            }
+
+            return $config;
+        });
     }
 
     /**

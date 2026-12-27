@@ -115,6 +115,8 @@ Str::macro('concat', function(string $str1, string $str2) : string {
 });
 ```
 
+Macros are also detected when the `Macroable` trait is inherited from a parent class.
+
 ### Automatic PHPDocs for models
 
 If you don't want to write your properties yourself, you can use the command `php artisan ide-helper:models` to generate
@@ -209,6 +211,12 @@ Or can be ignored by setting the `ignored_models` config
 Eloquent allows calling `where<Attribute>` on your models, e.g. `Post::whereTitle(…)` and automatically translates this to e.g. `Post::where('title', '=', '…')`.
 
 If for some reason it's undesired to have them generated (one for each column), you can disable this via config `write_model_magic_where` and setting it to `false`.
+
+#### Builder return types
+
+Query methods (`query()`, `newQuery()`, `newModelQuery()`), scopes, magic `where*` methods, soft delete methods and dedicated Eloquent builder methods are documented with a return type of e.g. `Builder<static>|Post`, so IDEs can suggest scopes when chaining.
+
+Static analysis tools like Larastan prefer the docblock over their own type inference, which turns the result into `Post|Builder<Post>`. You can write only the builder type (e.g. `Builder<static>`) by setting the config `write_model_in_builder_return_types` to `false`.
 
 #### Magic `*_count` and `*_exists` properties
 
@@ -372,6 +380,14 @@ app(App\SomeClass::class);
 > (for example, remove S3 as cloud driver when you don't have S3 configured. Remove Redis ServiceProvider when you don't use it).
 
 You can change the generated filename via the config `meta_filename`. This can be useful for cases where you want to take advantage of PhpStorm's support of the _directory_ `.phpstorm.meta.php/`: all files placed there are parsed, should you want to provide additional files to PhpStorm.
+
+Set `meta_views` to `false` to leave the view names out of the meta file, for example when another plugin already provides view completion:
+
+```php
+'meta_views' => false,
+```
+
+The meta file also lists your config keys, for completion in `config()`. Keys that start with your project's base path, such as the storage link in `filesystems.links` (`public_path('storage') => ...`), are written relative to it with forward slashes (`filesystems.links.public/storage`), so the file comes out the same on every machine, OS and container. Set the config `meta_relative_config_keys` to `false` to keep the absolute path.
 
 ## License
 

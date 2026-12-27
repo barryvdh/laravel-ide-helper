@@ -114,6 +114,7 @@ class ModelsCommand extends Command
     protected $description = 'Generate autocompletion for models';
 
     protected $write_model_magic_where;
+    protected $write_model_in_builder_return_types = true;
     protected $write_model_relation_count_properties;
     protected $write_model_relation_exists_properties;
     protected $properties = [];
@@ -185,6 +186,8 @@ class ModelsCommand extends Command
         $this->phpstorm_noinspections = $this->option('phpstorm-noinspections');
         $this->write_model_magic_where = $this->laravel['config']->get('ide-helper.write_model_magic_where', true);
         $this->write_model_external_builder_methods = $this->laravel['config']->get('ide-helper.write_model_external_builder_methods', true);
+        $this->write_model_in_builder_return_types =
+            $this->laravel['config']->get('ide-helper.write_model_in_builder_return_types', true);
         $this->write_model_relation_count_properties =
             $this->laravel['config']->get('ide-helper.write_model_relation_count_properties', true);
         $this->write_model_relation_exists_properties =
@@ -626,7 +629,7 @@ class ModelsCommand extends Command
                 $name,
                 $this->getTypeInModel($model, $type),
                 true,
-                true,
+                !isset($column['generation']),
                 $column['comment'],
                 $column['nullable']
             );
@@ -637,9 +640,7 @@ class ModelsCommand extends Command
 
                 $this->setMethod(
                     Str::camel('where_' . $name),
-                    $this->getBuilderTypeInDestinationFile($model, $builderClass)
-                    . '|'
-                    . $this->getClassNameInDestinationFile($model, get_class($model)),
+                    $this->getMethodType($model, $builderClass),
                     ['$value']
                 );
             }
@@ -715,25 +716,17 @@ class ModelsCommand extends Command
                         $args = $this->getParameters($reflection);
                         //Remove the first ($query) argument
                         array_shift($args);
-                        $builder = $this->getBuilderTypeInDestinationFile(
-                            new ReflectionClass($model),
-                            get_class($model->newModelQuery())
+                        $this->setMethod(
+                            $name,
+                            $this->getMethodType($model, get_class($model->newModelQuery())),
+                            $args,
+                            $comment
                         );
-                        $modelName = $this->getClassNameInDestinationFile(
-                            new ReflectionClass($model),
-                            get_class($model)
-                        );
-                        $this->setMethod($name, $builder . '|' . $modelName, $args, $comment);
                     }
                 } elseif (in_array($method, ['query', 'newQuery', 'newModelQuery'])
                 ) {
                     if ($this->laravel['config']->get('ide-helper.write_query_methods', true)) {
-                        $builder = $this->getBuilderTypeInDestinationFile($model, get_class($model->newModelQuery()));
-
-                        $this->setMethod(
-                            $method,
-                            $builder . '|' . $this->getClassNameInDestinationFile($model, get_class($model))
-                        );
+                        $this->setMethod($method, $this->getMethodType($model, get_class($model->newModelQuery())));
                     }
 
                     if ($this->write_model_external_builder_methods) {
@@ -903,6 +896,14 @@ class ModelsCommand extends Command
                                         $comment,
                                         $this->isRelationNullable($relation, $relationObj)
                                     );
+                                    if ($this->write_model_relation_exists_properties) {
+                                        $this->setProperty(
+                                            Str::snake($method) . '_exists',
+                                            'bool|null',
+                                            true,
+                                            false
+                                        );
+                                    }
                                 }
                             }
                         }
@@ -1085,6 +1086,21 @@ class ModelsCommand extends Command
         }
     }
 
+    /**
+     * Remove a property from the generated DocBlock.
+     *
+     * Model hooks run after the properties are generated, so they can use
+     * this to drop properties of inherited casts or columns the model does
+     * not actually have. The counterpart of setProperty(), as unsetMethod()
+     * is to setMethod().
+     *
+     * @param string $name
+     */
+    public function unsetProperty($name)
+    {
+        unset($this->properties[$name]);
+    }
+
     public function unsetMethod($name)
     {
         foreach ($this->methods as $k => $v) {
@@ -1097,9 +1113,13 @@ class ModelsCommand extends Command
 
     public function getMethodType(Model $model, string $classType)
     {
-        $modelName = $this->getClassNameInDestinationFile($model, get_class($model));
         $builder = $this->getBuilderTypeInDestinationFile($model, $classType);
-        return $builder . '|' . $modelName;
+
+        if (!$this->write_model_in_builder_return_types) {
+            return $builder;
+        }
+
+        return $builder . '|' . $this->getClassNameInDestinationFile($model, get_class($model));
     }
 
     /**
@@ -1326,13 +1346,25 @@ class ModelsCommand extends Command
                 if (is_bool($default)) {
                     $default = $default ? 'true' : 'false';
                 } elseif (is_array($default)) {
-                    $default = '[]';
+                    if (empty($default)) {
+                        $default = '[]';
+                    } else {
+                        $items = [];
+                        foreach ($default as $k => $v) {
+                            $items[] = is_string($k)
+                                ? var_export($k, true) . ' => ' . var_export($v, true)
+                                : var_export($v, true);
+                        }
+                        $default = '[' . implode(', ', $items) . ']';
+                    }
                 } elseif (is_null($default)) {
                     $default = 'null';
                 } elseif (is_int($default) || is_float($default)) {
                     //$default = $default;
                 } elseif ($default instanceof \UnitEnum) {
                     $default = '\\' . get_class($default) . '::' . $default->name;
+                } elseif (is_object($default)) {
+                    $default = 'null';
                 } else {
                     $default = "'" . trim($default) . "'";
                 }
@@ -1436,8 +1468,10 @@ class ModelsCommand extends Command
             }
         }
 
+        $documentedTypes = $this->getAttributeTypesFromDocBlock($reflectionMethod);
+
         return $methods
-            ->map(function ($type) {
+            ->map(function ($type, $method) use ($documentedTypes) {
                 if ($type === null) {
                     $types = collect([]);
                 } elseif ($type instanceof \ReflectionUnionType) {
@@ -1451,12 +1485,92 @@ class ModelsCommand extends Command
                     $types = collect($this->extractReflectionTypes($type));
                 }
 
+                if (isset($documentedTypes[$method])) {
+                    return $this->qualifyDocumentedType($documentedTypes[$method], $types->all());
+                }
+
                 if ($type && $type->allowsNull()) {
                     $types->push('null');
                 }
 
                 return $types->join('|');
             });
+    }
+
+    /**
+     * The DocBlock only resolves imported classes. Use the native types to find the
+     * namespace of the others, e.g. for a class next to a trait in another namespace.
+     *
+     * @param array<int, string> $nativeTypes
+     */
+    protected function qualifyDocumentedType(string $documentedType, array $nativeTypes): string
+    {
+        foreach ($nativeTypes as $nativeType) {
+            // Skip builtin and intersection types
+            if (!preg_match('/^\\\\[\w\\\\]+$/', $nativeType)) {
+                continue;
+            }
+
+            $documentedType = preg_replace_callback(
+                '/(?<![\w\\\\$-])' . class_basename($nativeType) . '(?![\w\\\\-])/',
+                fn () => $nativeType,
+                $documentedType
+            );
+        }
+
+        return $documentedType;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function getAttributeTypesFromDocBlock(\ReflectionMethod $reflection): array
+    {
+        $type = ltrim($this->getReturnTypeFromDocBlock($reflection) ?? '', '\\');
+        $prefix = Attribute::class . '<';
+
+        if (!str_starts_with($type, $prefix) || !str_ends_with($type, '>')) {
+            return [];
+        }
+
+        $types = [];
+        $current = '';
+        $depth = 0;
+        $quote = null;
+        $escaped = false;
+
+        foreach (str_split(substr($type, strlen($prefix), -1)) as $character) {
+            if ($quote !== null) {
+                $current .= $character;
+                if ($character === $quote && !$escaped) {
+                    $quote = null;
+                }
+                $escaped = $character === '\\' && !$escaped;
+                continue;
+            }
+
+            if ($character === '"' || $character === "'") {
+                $quote = $character;
+            } elseif (str_contains('<([{', $character)) {
+                $depth++;
+            } elseif (str_contains('>)]}', $character)) {
+                $depth--;
+            } elseif ($character === ',' && $depth === 0) {
+                $types[] = trim($current);
+                $current = '';
+                continue;
+            }
+
+            $current .= $character;
+        }
+
+        $types[] = trim($current);
+
+        if (count($types) !== 2 || $depth !== 0 || $quote !== null || in_array('', $types, true)) {
+            return [];
+        }
+
+        return ['get' => $types[0], 'set' => $types[1]];
     }
 
     protected function getReturnType(\ReflectionMethod $reflection): ?string
@@ -1612,11 +1726,10 @@ class ModelsCommand extends Command
     {
         $traits = class_uses_recursive($model);
         if (in_array('Illuminate\\Database\\Eloquent\\SoftDeletes', $traits)) {
-            $modelName = $this->getClassNameInDestinationFile($model, get_class($model));
-            $builder = $this->getClassNameInDestinationFile($model, \Illuminate\Database\Eloquent\Builder::class);
-            $this->setMethod('withTrashed', $builder . '<static>|' . $modelName, ['bool $withTrashed = true']);
-            $this->setMethod('withoutTrashed', $builder . '<static>|' . $modelName, []);
-            $this->setMethod('onlyTrashed', $builder . '<static>|' . $modelName, []);
+            $type = $this->getMethodType($model, \Illuminate\Database\Eloquent\Builder::class);
+            $this->setMethod('withTrashed', $type, ['bool $withTrashed = true']);
+            $this->setMethod('withoutTrashed', $type, []);
+            $this->setMethod('onlyTrashed', $type, []);
         }
     }
 
@@ -1715,9 +1828,40 @@ class ModelsCommand extends Command
 
         $methodReflection = $castReflection->getMethod('get');
 
-        return $this->getReturnTypeFromReflection($methodReflection) ??
+        $resolvedType = $this->getReturnTypeFromReflection($methodReflection) ??
             $this->getReturnTypeFromDocBlock($methodReflection, $reflection) ??
             $type;
+
+        return $this->preferMoreSpecificCastableType($type, $resolvedType);
+    }
+
+    /**
+     * A resolved Cast's `get()` method may only be able to declare the upper
+     * bound of a generic template (e.g. spatie/laravel-data's
+     * `DataEloquentCast<TData>` must declare `get(): BaseData|
+     * TransformableData|null`, because PHP has no runtime generics to
+     * express the concrete `TData` for a given `Castable`). When the
+     * original Castable class is already at least as specific as one of the
+     * resolved type's members, it is the more accurate answer — use it
+     * instead. Nullability is intentionally left for the caller to
+     * re-derive, since it is normalised from the model's own nullability
+     * (e.g. the backing column) further down the pipeline regardless of
+     * what the resolved type says.
+     */
+    protected function preferMoreSpecificCastableType(string $type, string $resolvedType): string
+    {
+        $classMembers = array_filter(
+            explode('|', $resolvedType),
+            static fn (string $member) => strtolower(ltrim($member, '?\\')) !== 'null'
+        );
+
+        foreach ($classMembers as $member) {
+            if (is_a($type, ltrim($member, '\\'), true)) {
+                return $type;
+            }
+        }
+
+        return $resolvedType;
     }
 
     /**
@@ -1840,7 +1984,7 @@ class ModelsCommand extends Command
 
         // after we have retrieved the builder's methods
         // get the class of the builder based on the FQCN option
-        $builderClassBasedOnFQCNOption = $this->getBuilderTypeInDestinationFile($model, get_class($model->newModelQuery()));
+        $type = $this->getMethodType($model, get_class($model->newModelQuery()));
 
         foreach ($newMethodsFromNewBuilder as $builderMethod) {
             $reflection = new \ReflectionMethod($fullBuilderClass, $builderMethod);
@@ -1848,7 +1992,7 @@ class ModelsCommand extends Command
 
             $this->setMethod(
                 $builderMethod,
-                $builderClassBasedOnFQCNOption . '|' . $this->getClassNameInDestinationFile($model, get_class($model)),
+                $type,
                 $args
             );
         }

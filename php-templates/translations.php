@@ -1,83 +1,128 @@
 <?php
 
-function vsCodeGetTranslationKeysFromFile(Symfony\Component\Finder\SplFileInfo $file, $namespace): array
-{
-    if ($file->getExtension() !== 'php') {
-        return [];
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\File;
+
+$translator = new class () {
+    protected $loader;
+
+    public function all()
+    {
+        $this->loader = app('translator')->getLoader();
+
+        $paths = $this->getPaths();
+        $jsonPaths = method_exists($this->loader, 'jsonPaths') ? $this->loader->jsonPaths() : [];
+        $final = [];
+
+        // Only the keys are used, so don't keep the values of every locale in memory
+        foreach ($paths as $path) {
+            $final += $this->collectFromPath($path);
+        }
+
+        foreach (array_merge($jsonPaths, $paths) as $path) {
+            $final += $this->collectFromJsonPath($path);
+        }
+
+        foreach ($this->loader->namespaces() as $namespace => $path) {
+            $final += $this->collectFromPath($path, $namespace);
+
+            // Published translations can have groups or locales that the package doesn't have
+            foreach ($paths as $langPath) {
+                $final += $this->collectFromPath("{$langPath}/vendor/{$namespace}", $namespace);
+            }
+        }
+
+        return $final;
     }
 
-    // en/auth/passwords.php has the locale "en" and the group "auth/passwords"
-    $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
-    [$lang, $group] = array_pad(explode('/', substr($relativePath, 0, -4), 2), 2, null);
+    protected function getPaths()
+    {
+        $reflection = new ReflectionClass($this->loader);
+        $property = null;
 
-    if ($group === null) {
-        return [];
+        if ($reflection->hasProperty('paths')) {
+            $property = $reflection->getProperty('paths');
+        } elseif ($reflection->hasProperty('path')) {
+            $property = $reflection->getProperty('path');
+        }
+
+        if ($property !== null) {
+            return Arr::wrap($property->getValue($this->loader));
+        }
+
+        return [app()->langPath()];
     }
 
-    // lang/vendor has the published translations of packages, those are collected by their namespace
-    if (!$namespace && $lang === 'vendor') {
-        return [];
+    protected function collectFromPath(string $path, ?string $namespace = null)
+    {
+        // Packages can register a path like __DIR__ . '/../lang'
+        $realPath = realpath($path);
+        $keys = [];
+
+        if ($realPath === false || !is_dir($realPath)) {
+            return $keys;
+        }
+
+        foreach (File::allFiles($realPath) as $file) {
+            if ($file->getExtension() === 'php') {
+                $keys += $this->fromPhpFile($file, $realPath, $namespace);
+            }
+        }
+
+        return $keys;
     }
 
-    $baseKey = $namespace ? "{$namespace}::{$group}" : $group;
+    protected function collectFromJsonPath(string $path)
+    {
+        $keys = [];
 
-    try {
-        $translations = require $file->getPathname();
-    } catch (Throwable $e) {
-        return [];
+        foreach (glob($path . '/*.json') ?: [] as $file) {
+            $json = json_decode(file_get_contents($file), true);
+
+            if (is_array($json)) {
+                $keys += array_fill_keys(array_keys($json), true);
+            }
+        }
+
+        return $keys;
     }
 
-    if (!is_array($translations)) {
-        return [];
+    protected function fromPhpFile($file, $path, $namespace)
+    {
+        $relativePath = str($file->getPathname())
+            ->after($path . DIRECTORY_SEPARATOR)
+            ->replace(DIRECTORY_SEPARATOR, '/');
+
+        $lang = $relativePath->before('/')->value();
+        $group = $relativePath->after('/')->replaceLast('.php', '')->value();
+
+        // lang/vendor has the published translations, those are collected with their namespace
+        if ($namespace === null && $lang === 'vendor') {
+            return [];
+        }
+
+        $key = $namespace ? "{$namespace}::{$group}" : $group;
+        $keys = [];
+
+        foreach ($this->getDotted($lang, $group, $namespace) as $dotKey => $value) {
+            if (!is_array($value)) {
+                $keys["{$key}.{$dotKey}"] = true;
+            }
+        }
+
+        return $keys;
     }
 
-    $keys = [];
-
-    foreach (Illuminate\Support\Arr::dot($translations) as $key => $value) {
-        if (!is_array($value)) {
-            $keys["{$baseKey}.{$key}"] = true;
+    protected function getDotted($lang, $group, $namespace)
+    {
+        try {
+            // Use the loader instead of __(), because the translator remembers everything it has loaded
+            return Arr::dot($this->loader->load($lang, $group, $namespace));
+        } catch (Throwable $e) {
+            // Most likely, in this case, the lang file doesn't return an array
+            return [];
         }
     }
+};
 
-    return $keys;
-}
-
-function vscodeCollectTranslations(string $path, ?string $namespace = null)
-{
-    $realPath = realpath($path);
-
-    if (!is_dir($realPath)) {
-        return collect();
-    }
-
-    $keys = [];
-
-    foreach (Illuminate\Support\Facades\File::allFiles($realPath) as $file) {
-        $keys += vsCodeGetTranslationKeysFromFile($file, $namespace);
-    }
-
-    return collect($keys);
-}
-
-$loader = app('translator')->getLoader();
-$namespaces = $loader->namespaces();
-
-$reflection = new ReflectionClass($loader);
-$property = $reflection->hasProperty('paths')
-    ? $reflection->getProperty('paths')
-    : $reflection->getProperty('path');
-
-$paths = Illuminate\Support\Arr::wrap($property->getValue($loader));
-
-$default = collect($paths)->flatMap(
-    fn ($path) => vscodeCollectTranslations($path)
-);
-
-$namespaced = collect($namespaces)->flatMap(
-    fn ($path, $namespace) => collect($paths)
-        ->map(fn ($langPath) => "{$langPath}/vendor/{$namespace}")
-        ->prepend($path)
-        ->flatMap(fn ($path) => vscodeCollectTranslations($path, $namespace))
-);
-
-return $default->merge($namespaced);
+return collect($translator->all());

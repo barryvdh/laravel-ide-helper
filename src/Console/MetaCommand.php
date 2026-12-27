@@ -225,7 +225,9 @@ class MetaCommand extends Command
             'views' => $this->loadTemplate('views')->pluck('key')->filter()->map(function ($value) {
                 return (string) $value;
             })->toArray(),
-            'translations' => $this->loadTemplate('translations')->filter()->keys()->toArray(),
+            'translations' => $this->loadTemplate('translations')->filter()->keys()->map(function ($key) {
+                return (string) $key;
+            })->toArray(),
             'env' => $this->getEnv(),
         ];
     }

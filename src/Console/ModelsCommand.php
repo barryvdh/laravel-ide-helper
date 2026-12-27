@@ -47,6 +47,7 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
@@ -658,9 +659,15 @@ class ModelsCommand extends Command
                 $builderClass = $this->write_model_external_builder_methods
                     ? get_class($model->newModelQuery())
                     : '\Illuminate\Database\Eloquent\Builder';
+                $whereMethod = Str::camel('where_' . $name);
+
+                // Existing methods like `whereDate()` are never forwarded to the magic where
+                if (method_exists($builderClass, $whereMethod) || method_exists(QueryBuilder::class, $whereMethod)) {
+                    continue;
+                }
 
                 $this->setMethod(
-                    Str::camel('where_' . $name),
+                    $whereMethod,
                     $this->getMethodType($model, $builderClass),
                     ['$value']
                 );

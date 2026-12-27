@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Barryvdh\LaravelIdeHelper\Tests;
 
 use Barryvdh\LaravelIdeHelper\Method;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\GenerateBasicPhpDocWithEnumDefaults\Enums\PostStatus;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PHPUnit\Framework\TestCase;
@@ -73,6 +74,11 @@ DOC;
  * @static
  */
 DOC;
+        // Laravel 13 dropped `@param` tags that only repeat the native type
+        if (!str_contains($reflectionMethod->getDocComment(), '$values')) {
+            $output = str_replace(" * @param array \$values\n", '', $output);
+        }
+
         $this->assertSame($output, $method->getDocComment(''));
         $this->assertSame('upsert', $method->getName());
         $this->assertSame('\\' . EloquentBuilder::class, $method->getDeclaringClass());
@@ -159,6 +165,29 @@ DOC;
     }
 
     /**
+     * Test that keywords are only converted when they are not a part of another name
+     */
+    public function testConvertKeywords()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setCallbacks');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $output = <<<'DOC'
+/**
+ * @param \Illuminate\Events\QueuedClosure|\Closure|callable $listener
+ * @param \Closure|(\Closure(\Closure): \Closure)|null $callback
+ * @param \Laravel\SerializableClosure\SerializableClosure[] $dynamicClosures
+ * @param mixed $args
+ * @static
+ */
+DOC;
+
+        $this->assertSame($output, $method->getDocComment(''));
+    }
+
+    /**
      * Test the output of a class when using class aliases for it
      */
     public function testClassAliases()
@@ -233,6 +262,30 @@ DOC;
         $method = new Method($reflectionMethod, $reflectionClass);
 
         $this->assertSame(['$id', '$columns = []'], $method->getParamsWithDefault(false));
+    public function testObjectInitializerDefault()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setCreatedBefore');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $this->assertSame('$currentTime, $inclusive', $method->getParams(true));
+        $this->assertSame(['$currentTime', '$inclusive'], $method->getParams(false));
+        $this->assertSame('$currentTime = null, $inclusive = false', $method->getParamsWithDefault(true));
+        $this->assertSame(['$currentTime = null', '$inclusive = false'], $method->getParamsWithDefault(false));
+    }
+
+    public function testEnumDefault()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('setStatus');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $this->assertSame('$status', $method->getParams(true));
+        $this->assertSame(['$status'], $method->getParams(false));
+        $this->assertSame('$status = \\' . PostStatus::class . '::Published', $method->getParamsWithDefault(true));
+        $this->assertSame(['$status = \\' . PostStatus::class . '::Published'], $method->getParamsWithDefault(false));
     }
 }
 
@@ -264,9 +317,30 @@ class ExampleClass
     }
 
     /**
+     * @param \Illuminate\Events\QueuedClosure|\Closure|callable $listener
+     * @param Closure|(Closure(\Closure): Closure)|null $callback
+     * @param \Laravel\SerializableClosure\SerializableClosure[] $dynamicClosures
+     * @param dynamic $args
+     */
+    public function setCallbacks($listener, $callback, $dynamicClosures, ...$args)
+    {
+        return;
+    }
+
+    /**
      * @return Application
      */
     public function getApplication()
+    {
+        return;
+    }
+
+    public function setCreatedBefore(\DateTimeInterface $currentTime = new \DateTime(), bool $inclusive = false)
+    {
+        return;
+    }
+
+    public function setStatus(PostStatus $status = PostStatus::Published)
     {
         return;
     }

@@ -1,7 +1,23 @@
 <?php
 
+function vsCodeGetMiddlewareMethod(ReflectionClass $reflected): ReflectionMethod
+{
+    return match (true) {
+        $reflected->hasMethod('__invoke') => $reflected->getMethod('__invoke'),
+        default => $reflected->getMethod('handle'),
+    };
+}
+
+function vsCodeGetMiddlewareLine(ReflectionClass $reflected, ReflectionMethod $method): ?int
+{
+    return $method->getFileName() === $reflected->getFileName()
+        ? $method->getStartLine()
+        : null;
+}
+
 return collect(app("Illuminate\Contracts\Http\Kernel")->getMiddlewareGroups())
     ->merge(app("Illuminate\Contracts\Http\Kernel")->getRouteMiddleware())
+    ->merge(app('router')->getMiddleware())
     ->map(function ($middleware, $key) {
         $result = [
             'class' => null,
@@ -22,28 +38,29 @@ return collect(app("Illuminate\Contracts\Http\Kernel")->getMiddlewareGroups())
                 }
 
                 $reflected = new ReflectionClass($m);
-                $reflectedMethod = $reflected->getMethod('handle');
+                $reflectedMethod = vsCodeGetMiddlewareMethod($reflected);
 
                 return [
                     'class' => $m,
                     'uri' => $reflected->getFileName(),
-                    'startLine' =>
-                        $reflectedMethod->getFileName() === $reflected->getFileName()
-                            ? $reflectedMethod->getStartLine()
-                            : null,
+                    'startLine' => vsCodeGetMiddlewareLine($reflected, $reflectedMethod),
                 ];
             })->all();
 
             return $result;
         }
 
+        if (is_string($middleware) && !class_exists($middleware)) {
+            return array_merge($result, ['class' => $middleware]);
+        }
+
         $reflected = new ReflectionClass($middleware);
-        $reflectedMethod = $reflected->getMethod('handle');
+        $reflectedMethod = vsCodeGetMiddlewareMethod($reflected);
 
         $result = array_merge($result, [
             'class' => $middleware,
             'uri' => $reflected->getFileName(),
-            'startLine' => $reflectedMethod->getStartLine(),
+            'startLine' => vsCodeGetMiddlewareLine($reflected, $reflectedMethod),
         ]);
 
         $parameters = collect($reflectedMethod->getParameters())

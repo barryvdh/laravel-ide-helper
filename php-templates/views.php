@@ -1,61 +1,63 @@
 <?php
 
-function vsCodeFindBladeFiles($path)
-{
-    $paths = [];
+use Symfony\Component\Finder\Finder;
 
-    if (!is_dir($path)) {
-        return $paths;
+$blade = new class () {
+    public function getAllViews()
+    {
+        $finder = app('view')->getFinder();
+
+        $paths = collect($finder->getPaths())->flatMap(fn ($path) => $this->findViews($path));
+
+        // Blade registers anonymous component paths with a hash as namespace, those aren't usable as view name
+        $hints = collect($finder->getHints())
+            ->filter(
+                fn ($_, $key) => !(strlen($key) === 32 && ctype_xdigit($key))
+            )->flatMap(
+                fn ($paths, $key) => collect($paths)->flatMap(
+                    fn ($path) => collect($this->findViews($path))->map(
+                        fn ($value) => array_merge($value, ['key' => "{$key}::{$value['key']}"])
+                    )
+                )
+            );
+
+        [$local, $vendor] = $paths
+            ->merge($hints)
+            ->values()
+            ->partition(fn ($v) => !$v['isVendor']);
+
+        return $local
+            ->sortBy('key', SORT_NATURAL)
+            ->merge($vendor->sortBy('key', SORT_NATURAL));
     }
 
-    foreach (
-        Symfony\Component\Finder\Finder::create()
+    protected function findViews($path)
+    {
+        $paths = [];
+
+        if (!is_dir($path)) {
+            return $paths;
+        }
+
+        $files = Finder::create()
             ->files()
             ->name('*.blade.php')
-            ->in($path) as $file
-    ) {
-        $paths[] = [
-            'path' => str_replace(base_path(DIRECTORY_SEPARATOR), '', $file->getRealPath()),
-            'isVendor' => str_contains($file->getRealPath(), base_path('vendor')),
-            'key' => Illuminate\Support\Str::of($file->getRealPath())
-                ->replace(realpath($path), '')
-                ->replace('.blade.php', '')
-                ->ltrim(DIRECTORY_SEPARATOR)
-                ->replace(DIRECTORY_SEPARATOR, '.'),
-        ];
+            ->in($path);
+
+        foreach ($files as $file) {
+            $paths[] = [
+                'path' => str_replace(base_path(DIRECTORY_SEPARATOR), '', $file->getRealPath()),
+                'isVendor' => str_contains($file->getRealPath(), base_path('vendor')),
+                'key' => str($file->getRealPath())
+                    ->replace(realpath($path), '')
+                    ->replace('.blade.php', '')
+                    ->ltrim(DIRECTORY_SEPARATOR)
+                    ->replace(DIRECTORY_SEPARATOR, '.'),
+            ];
+        }
+
+        return $paths;
     }
+};
 
-    return $paths;
-}
-$paths = collect(
-    app('view')
-        ->getFinder()
-        ->getPaths()
-)->flatMap(function ($path) {
-    return vsCodeFindBladeFiles($path);
-});
-
-$hints = collect(
-    app('view')
-        ->getFinder()
-        ->getHints()
-)->flatMap(function ($paths, $key) {
-    return collect($paths)->flatMap(function ($path) use ($key) {
-        return collect(vsCodeFindBladeFiles($path))->map(function ($value) use (
-            $key
-        ) {
-            return array_merge($value, ['key' => "{$key}::{$value['key']}"]);
-        });
-    });
-});
-
-[$local, $vendor] = $paths
-    ->merge($hints)
-    ->values()
-    ->partition(function ($v) {
-        return !$v['isVendor'];
-    });
-
-return $local
-    ->sortBy('key', SORT_NATURAL)
-    ->merge($vendor->sortBy('key', SORT_NATURAL));
+return $blade->getAllViews();

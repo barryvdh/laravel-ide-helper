@@ -356,14 +356,12 @@ class ModelsCommand extends Command
 
                     $model = $this->laravel->make($name);
 
-                    if ($this->connectionResolver !== null) {
-                        $this->connectionResolver->resolve($model);
-                    }
+                    $this->connectionResolver?->resolve($model);
 
-                    $this->getPropertiesFromTable($model);
-
-                    if ($this->connectionResolver !== null) {
-                        $this->connectionResolver->after($model);
+                    try {
+                        $this->getPropertiesFromTable($model);
+                    } finally {
+                        $this->connectionResolver?->after($model);
                     }
 
                     if (method_exists($model, 'getCasts')) {

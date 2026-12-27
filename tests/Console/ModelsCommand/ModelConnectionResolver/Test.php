@@ -29,6 +29,20 @@ class Test extends AbstractModelsCommand
         $this->assertLessThan($afterIndex, $resolveIndex);
     }
 
+    public function testAfterIsCalledWhenReadingTheTableFails(): void
+    {
+        $spy = new SpyResolver();
+
+        $this->app['config']->set('ide-helper.model_connection_resolver', SpyResolver::class);
+        $this->app->instance(SpyResolver::class, $spy);
+
+        $tester = $this->runCommand($this->app->make(ModelsCommand::class), ['--write' => true]);
+
+        $this->assertStringContainsString('Could not analyze class', $tester->getDisplay());
+        $this->assertContains('resolve:BrokenConnection', $spy->calls);
+        $this->assertContains('after:BrokenConnection', $spy->calls);
+    }
+
     public function testSkipsResolverWhenConfigIsNull(): void
     {
         $this->app['config']->set('ide-helper.model_connection_resolver', null);

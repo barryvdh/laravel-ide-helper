@@ -23,7 +23,7 @@ interface ModelConnectionResolverInterface
     public function resolve(Model $model): void;
 
     /**
-     * Called after getPropertiesFromTable() finishes for the model.
+     * Called after getPropertiesFromTable() for each model, also when it fails.
      * Use this to revert any connection changes made in resolve().
      *
      * @param  Model  $model

@@ -1,5 +1,88 @@
 # Changelog
 
+## v3.9.0 - 2026-12-27
+
+### Upgrade notes
+
+- **Laravel 11 is no longer supported.** This version requires Laravel 12 or 13. Projects on Laravel 11 stay on 3.8. (#1819)
+- **`morphTo` relations are now nullable by default**, because the related model can be missing. This can lead to new PHPStan errors. Set `enforce_nullable_relationships` to `false` to turn this off, which also applies to `belongsTo` relations. (#1807)
+- **Custom subclasses of `ModelsCommand`:** `getParameters()` and `getParamType()` have a new optional `$model` parameter. Add it if you override one of these methods. (#1809)
+
+Run the `ide-helper` commands again after upgrading. Expect some changes in the generated files, mostly more precise types.
+
+### Highlights
+
+**Models**
+
+- More precise types from your PHPDocs, for `Attribute` accessors, custom casts and scope parameters (#1829, #1813, #1812)
+- Generated database columns are now read-only (#1824)
+- Imported class names are used for `factory()` and scope parameters (#1809)
+- `*_exists` properties also work for single relations (#1825)
+- Model hooks can remove properties with `unsetProperty()` (#1823)
+
+**Meta file**
+
+- Much lower memory usage with many translations (#1816)
+- Completion for JSON translations, parent config keys such as `database.connections`, and more middleware and policies (#1827)
+- Config keys no longer contain absolute paths, so the file is the same on every machine (#1806)
+
+### New options
+
+| Option | Default | Description |
+|---|---|---|
+| `write_model_in_builder_return_types` | `true` | Set to `false` to write `Builder<static>` instead of `Builder<static>\|Post`. Recommended with Larastan 3.12 and up. (#1814) |
+| `model_connection_resolver` | `null` | Set the right database connection before a table is read, for example for multi-tenant apps. (#1788) |
+| `include_complete_stubs` | `false` | Write all methods of a class, for editors such as Intelephense. (#1710) |
+| `meta_views` | `true` | Set to `false` to leave views out of the meta file. (#1822) |
+| `meta_relative_config_keys` | `true` | Set to `false` to keep absolute paths in config keys. (#1806) |
+
+Thanks to everyone who contributed to this release!
+
+### What's Changed
+
+* fix: only add `<static>` to builder annotations for generic builders by @Khartir in https://github.com/barryvdh/laravel-ide-helper/pull/1803
+* Remove Laravel 11 in CI workflow by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1819
+* Fix tests on Laravel 13 and normalize composer.json by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1826
+* fix: support new object initializers in parameter default values by @hemreduru in https://github.com/barryvdh/laravel-ide-helper/pull/1815
+* fix: resolve package translation keys and reduce memory usage of ide-helper:meta by @skybleak333 in https://github.com/barryvdh/laravel-ide-helper/pull/1816
+* Sync the meta templates with laravel/lsp by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1827
+* fix: don't convert "Closure" and "dynamic" inside class and variable names by @skybleak333 in https://github.com/barryvdh/laravel-ide-helper/pull/1817
+* Prefer the original Castable class over a generic Cast's widened get() type by @evan-burrell in https://github.com/barryvdh/laravel-ide-helper/pull/1793
+* Preserve fully-qualified generic @return class names when short name is imported by @hemreduru in https://github.com/barryvdh/laravel-ide-helper/pull/1820
+* Detect inherited Macroable traits when collecting alias methods by @mkantautas in https://github.com/barryvdh/laravel-ide-helper/pull/1805
+* Mark generated database columns as read-only by @TosunDebug in https://github.com/barryvdh/laravel-ide-helper/pull/1824
+* Preserve non-empty array defaults with regression tests by @Dietrich2981 in https://github.com/barryvdh/laravel-ide-helper/pull/1801
+* Fix syntax error in MethodTest by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1828
+* Add *_exists properties for single relations by @vitaliihura in https://github.com/barryvdh/laravel-ide-helper/pull/1825
+* feat(models): add unsetProperty for model hooks by @saurabhbhoir456 in https://github.com/barryvdh/laravel-ide-helper/pull/1823
+* Write base-path config keys relative in the meta file by @ebbbang in https://github.com/barryvdh/laravel-ide-helper/pull/1806
+* Add write_model_in_builder_return_types option by @pawell67 in https://github.com/barryvdh/laravel-ide-helper/pull/1814
+* Preserve generic Attribute types in generated PHPDocs by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1829
+* feat(meta): add a meta_views option to leave views out of the meta file by @saurabhbhoir456 in https://github.com/barryvdh/laravel-ide-helper/pull/1822
+* fix: make morphTo relations nullable when enforce_nullable_relationships is on by @odolbeau in https://github.com/barryvdh/laravel-ide-helper/pull/1807
+* fix: Add complete class methods to prevent Intelephense conflicts by @erikn69 in https://github.com/barryvdh/laravel-ide-helper/pull/1710
+* fix: use imported class names for factory() and scope parameter types by @odolbeau in https://github.com/barryvdh/laravel-ide-helper/pull/1809
+* fix: use the PHPDoc return type of a custom cast that refines its native type by @odolbeau in https://github.com/barryvdh/laravel-ide-helper/pull/1813
+* Fix nested array defaults and leading slashes in include_complete_stubs by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1830
+* fix: use the PHPDoc type of a scope parameter that has a native type by @odolbeau in https://github.com/barryvdh/laravel-ide-helper/pull/1812
+* feat(ModelsCommand): add `model_connection_resolver` hook for dynamic connection/schema setup by @IlyasMohetna in https://github.com/barryvdh/laravel-ide-helper/pull/1788
+
+### New Contributors
+
+* @hemreduru made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1815
+* @skybleak333 made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1816
+* @mkantautas made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1805
+* @TosunDebug made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1824
+* @Dietrich2981 made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1801
+* @vitaliihura made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1825
+* @saurabhbhoir456 made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1823
+* @ebbbang made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1806
+* @pawell67 made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1814
+* @odolbeau made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1807
+* @IlyasMohetna made their first contribution in https://github.com/barryvdh/laravel-ide-helper/pull/1788
+
+**Full Changelog**: https://github.com/barryvdh/laravel-ide-helper/compare/v3.8.0...v3.9.0
+
 ## v3.8.0 - 2026-11-03
 
 ### What's Changed
@@ -61,12 +144,12 @@
 ### What's Changed
 
 * Fix `methodsto` typo in README by @peterchrjoergensen in https://github.com/barryvdh/laravel-ide-helper/pull/1723
-* Bump actions/checkout from 4 to 5 in the deps group by @dependabot[bot] in https://github.com/barryvdh/laravel-ide-helper/pull/1731
+* Bump actions/checkout from 4 to 5 in the deps group by @dependabot\[bot\] in https://github.com/barryvdh/laravel-ide-helper/pull/1731
 * Fix typos in documentation and code comments by @kei1111 in https://github.com/barryvdh/laravel-ide-helper/pull/1733
 * Add php 8.5 support by @sergiy-petrov in https://github.com/barryvdh/laravel-ide-helper/pull/1735
 * Fix alias fake error by @WentTheFox in https://github.com/barryvdh/laravel-ide-helper/pull/1745
 * Remove calls to PHP 8.5-deprecated `setAccessible` by @jnoordsij in https://github.com/barryvdh/laravel-ide-helper/pull/1744
-* Bump the deps group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/barryvdh/laravel-ide-helper/pull/1743
+* Bump the deps group across 1 directory with 2 updates by @dependabot\[bot\] in https://github.com/barryvdh/laravel-ide-helper/pull/1743
 * Add support for `decimal` column type by @BrainStone in https://github.com/barryvdh/laravel-ide-helper/pull/1739
 
 ### New Contributors
@@ -95,7 +178,7 @@
 * fix: Fixed wrong doc for SoftDeletes `withTrashed` method by @eldair in https://github.com/barryvdh/laravel-ide-helper/pull/1688
 * Support other OS on tests by @erikn69 in https://github.com/barryvdh/laravel-ide-helper/pull/1715
 * Fix tests on windows by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1720
-* Bump stefanzweifel/git-auto-commit-action from 5 to 6 in the deps group by @dependabot[bot] in https://github.com/barryvdh/laravel-ide-helper/pull/1719
+* Bump stefanzweifel/git-auto-commit-action from 5 to 6 in the deps group by @dependabot\[bot\] in https://github.com/barryvdh/laravel-ide-helper/pull/1719
 * Update .gitattributes - avoid all `.php-cs-fixer` files on vendor by @erikn69 in https://github.com/barryvdh/laravel-ide-helper/pull/1708
 * fix(ModelsCommand): use 'string' as realType for 'encrypted' casts by @pataar in https://github.com/barryvdh/laravel-ide-helper/pull/1698
 * Trim strings and bump reflection docblock by @barryvdh in https://github.com/barryvdh/laravel-ide-helper/pull/1721
@@ -220,7 +303,7 @@ Fix empty/anonymous closure in meta command.
 ### What's Changed
 
 * Feature: Add Config Option to Enforce Nullable Relationships by @jeramyhing in https://github.com/barryvdh/laravel-ide-helper/pull/1580
-* Improve replacement of return type for methods from Query\Builder by @pjio in https://github.com/barryvdh/laravel-ide-helper/pull/1575
+* Improve replacement of return type for methods from Query\\Builder by @pjio in https://github.com/barryvdh/laravel-ide-helper/pull/1575
 * Update CHANGELOG.md, fix typo(s) by @NicholasWilsonDEV in https://github.com/barryvdh/laravel-ide-helper/pull/1613
 * Fixed PHP 8.4 deprecation warning by @eusonlito in https://github.com/barryvdh/laravel-ide-helper/pull/1622
 * Fix PHP 8.4 deprecations by @JeppeKnockaert in https://github.com/barryvdh/laravel-ide-helper/pull/1618
@@ -344,7 +427,7 @@ Fix empty/anonymous closure in meta command.
 ### Changed
 
 - Disable inspections of helper files [#1486 / eidng8](https://github.com/barryvdh/laravel-ide-helper/pull/1486)
-- Removed support for Laravel 8 and therefore for PHP < 8.0 [#1504 / mfn](https://github.com/barryvdh/laravel-ide-helper/pull/1504)
+- Removed support for Laravel 8 and therefore for PHP \< 8.0 [#1504 / mfn](https://github.com/barryvdh/laravel-ide-helper/pull/1504)
 
 ### Added
 
@@ -380,7 +463,7 @@ Fix empty/anonymous closure in meta command.
 
 - Fix return type of methods provided by `SoftDeletes` [#1345 / KentarouTakeda](https://github.com/barryvdh/laravel-ide-helper/pull/1345)
 - Handle PHP 8.1 deprecation warnings when passing `null` to `new \ReflectionClass` [#1351 / mfn](https://github.com/barryvdh/laravel-ide-helper/pull/1351)
-- Fix issue where \Eloquent is not included when using write_mixin [#1352 / Jefemy](https://github.com/barryvdh/laravel-ide-helper/pull/1352)
+- Fix issue where \\Eloquent is not included when using write_mixin [#1352 / Jefemy](https://github.com/barryvdh/laravel-ide-helper/pull/1352)
 - Fix model factory method arguments for Laravel >= 9 [#1361 / wimski](https://github.com/barryvdh/laravel-ide-helper/pull/1361)
 - Improve return type of mock helper methods in tests [#1405 / bentleyo](https://github.com/barryvdh/laravel-ide-helper/pull/1405)
 - Fix Castable class if failed to detect it from return types [#1388 / kwarcu](https://github.com/barryvdh/laravel-ide-helper/pull/1388)
@@ -518,7 +601,7 @@ Fix empty/anonymous closure in meta command.
 
 - Compatibility with Lumen [#1043 / mfn](https://github.com/barryvdh/laravel-ide-helper/pull/1043)
 - Allow model_locations to have glob patterns [#1059 / saackearl](https://github.com/barryvdh/laravel-ide-helper/pull/1059)
-- Error when generating helper for macroable classes which are not facades and contain a "fake" method [#1066 / domkrm] (https://github.com/barryvdh/laravel-ide-helper/pull/1066)
+- Error when generating helper for macroable classes which are not facades and contain a "fake" method \[#1066 / domkrm\] (https://github.com/barryvdh/laravel-ide-helper/pull/1066)
 - Casts with a return type of `static` or `$this` now resolve to an instance of the cast [#1103 / riesjart](https://github.com/barryvdh/laravel-ide-helper/pull/1103)
 
 ### Removed

@@ -383,6 +383,29 @@ class Method
     }
 
     /**
+     * Export an array default value on a single line, so it can also be used in a `@method` tag
+     */
+    public static function exportArray(array $array): string
+    {
+        $isList = array_is_list($array);
+        $items = [];
+
+        foreach ($array as $key => $value) {
+            if (is_array($value)) {
+                $item = static::exportArray($value);
+            } elseif ($value === null || (is_object($value) && !$value instanceof \UnitEnum)) {
+                $item = 'null';
+            } else {
+                $item = var_export($value, true);
+            }
+
+            $items[] = $isList ? $item : var_export($key, true) . ' => ' . $item;
+        }
+
+        return '[' . implode(', ', $items) . ']';
+    }
+
+    /**
      * Get the parameters and format them correctly
      *
      * @param  \ReflectionMethod $method
@@ -401,17 +424,7 @@ class Method
                 if (is_bool($default)) {
                     $default = $default ? 'true' : 'false';
                 } elseif (is_array($default)) {
-                    if (empty($default)) {
-                        $default = '[]';
-                    } else {
-                        $items = [];
-                        foreach ($default as $k => $v) {
-                            $items[] = is_string($k)
-                                ? var_export($k, true) . ' => ' . var_export($v, true)
-                                : var_export($v, true);
-                        }
-                        $default = '[' . implode(', ', $items) . ']';
-                    }
+                    $default = static::exportArray($default);
                 } elseif (is_null($default)) {
                     $default = 'null';
                 } elseif (is_int($default)) {

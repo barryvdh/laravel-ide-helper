@@ -50,6 +50,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | PhpStorm meta relative config keys
+    |--------------------------------------------------------------------------
+    |
+    | Write config keys that start with the base path (e.g. the absolute path
+    | in 'filesystems.links') relative to it, with forward slashes, so the meta
+    | file is the same on every machine and OS. Set to false to keep the
+    | absolute path in those keys.
+    |
+    */
+
+    'meta_relative_config_keys' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Fluent helpers
     |--------------------------------------------------------------------------
     |
@@ -91,6 +105,19 @@ return [
     */
 
     'write_model_external_builder_methods' => true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Write the model in builder return types
+    |--------------------------------------------------------------------------
+    |
+    | Set to false to write `Builder<static>` instead of `Builder<static>|Model`
+    | as return type of query methods, scopes, magic where and builder methods.
+    | Recommended when using Larastan, as the union breaks its type inference.
+    |
+    */
+
+    'write_model_in_builder_return_types' => true,
 
     /*
     |--------------------------------------------------------------------------

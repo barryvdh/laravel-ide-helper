@@ -28,7 +28,7 @@
         "illuminate/console": "^12 || ^13.0",
         "illuminate/database": "^12 || ^13.0",
         "illuminate/filesystem": "^12 || ^13.0",
-        "illuminate/support": " ^12 || ^13.0"
+        "illuminate/support": "^12 || ^13.0"
     },
     "require-dev": {
         "ext-pdo_sqlite": "*",

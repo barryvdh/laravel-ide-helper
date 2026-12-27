@@ -32,18 +32,16 @@ class PhpDocReturnTypeParser
     public function parse(): string|null
     {
         $matches = [];
-        preg_match('/(\w+)(<.*>)/', $this->typeAlias, $matches);
-        $matchCount = count($matches);
-
-        if ($matchCount === 0 || $matchCount === 1) {
+        if (preg_match('/^(\\\\?\w+(?:\\\\\w+)*)(<(?:[^<>]|(?2))*>)(?:\s.*)?$/s', trim($this->typeAlias), $matches) !== 1) {
             return null;
         }
 
-        if (empty($this->namespaceAliases[$matches[1]])) {
+        $resolvedClass = $this->resolveClassName($matches[1]);
+        if ($resolvedClass === null) {
             return null;
         }
 
-        return $this->namespaceAliases[$matches[1]] . $this->parseTemplate($matches[2] ?? null);
+        return $resolvedClass . $this->parseTemplate($matches[2]);
     }
 
     /**
@@ -52,28 +50,37 @@ class PhpDocReturnTypeParser
      */
     private function parseTemplate(string|null $template): string
     {
-        if ($template  === null || $template === '') {
+        if ($template === null || $template === '') {
             return '';
         }
 
-        $type = '';
-        $result = '';
+        return (string) preg_replace_callback(
+            '/\$[A-Za-z0-9_]+|[A-Za-z0-9_\\\\-]+/',
+            fn (array $matches): string => $this->resolveClassName($matches[0]) ?? $matches[0],
+            $template
+        );
+    }
 
-        foreach (str_split($template) as $char) {
-            $match = preg_match('/[A-z]/', $char);
-
-            if (!$match) {
-                $type = $this->namespaceAliases[$type] ?? $type;
-                $result .= $type;
-                $result .= $char;
-                $type = '';
-
-                continue;
-            }
-
-            $type .= $char;
+    private function resolveClassName(string $className): ?string
+    {
+        if (str_starts_with($className, '\\')) {
+            return $className;
         }
 
-        return $result;
+        if (str_contains($className, '\\')) {
+            [$firstSegment, $rest] = explode('\\', $className, 2);
+
+            if (!empty($this->namespaceAliases[$firstSegment])) {
+                return $this->namespaceAliases[$firstSegment] . '\\' . $rest;
+            }
+
+            return null;
+        }
+
+        if (!empty($this->namespaceAliases[$className])) {
+            return $this->namespaceAliases[$className];
+        }
+
+        return null;
     }
 }

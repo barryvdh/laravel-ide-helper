@@ -8,15 +8,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\Variadic\Models\Simple
- *
- * @property integer $id
- * @method static Builder|Simple newModelQuery()
- * @method static Builder|Simple newQuery()
- * @method static Builder|Simple query()
- * @method static Builder|Simple whereId($value)
- * @method static Builder|Simple whereTypedVariadic(int ...$values)
- * @method static Builder|Simple whereVariadic(...$values)
+ * @property int $id
+ * @method static Builder<static>|Simple newModelQuery()
+ * @method static Builder<static>|Simple newQuery()
+ * @method static Builder<static>|Simple query()
+ * @method static Builder<static>|Simple whereId($value)
+ * @method static Builder<static>|Simple whereTypedVariadic(int ...$values)
+ * @method static Builder<static>|Simple whereVariadic(...$values)
  * @mixin \Eloquent
  */
 class Simple extends Model

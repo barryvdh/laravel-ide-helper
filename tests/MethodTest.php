@@ -222,6 +222,7 @@ DOC;
         $reflectionMethod = $reflectionClass->getMethod('firstOr');
 
         $method = new Method($reflectionMethod, $reflectionClass, null, [], [], [], ['TModel']);
+
         $output =  <<<'DOC'
 /**
  * Execute the query and get the first result or call a callback.
@@ -262,6 +263,8 @@ DOC;
         $method = new Method($reflectionMethod, $reflectionClass);
 
         $this->assertSame(['$id', '$columns = []'], $method->getParamsWithDefault(false));
+    }
+
     public function testObjectInitializerDefault()
     {
         $reflectionClass = new \ReflectionClass(ExampleClass::class);

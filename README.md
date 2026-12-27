@@ -103,6 +103,20 @@ If you use [real-time facades](https://laravel.com/docs/master/facades#real-time
 You can choose to include helper files. This is not enabled by default, but you can override it with the `--helpers (-H)` option.
 The `Illuminate/Support/helpers.php` is already set up, but you can add/remove your own files in the config file.
 
+#### Complete class stubs
+
+By default, methods that a class like `Request` already has itself are not repeated in the helper file. Some editors, such as Intelephense and NetBeans, then report those methods as missing.
+
+Set `include_complete_stubs` to `true` to write all methods for every alias, or list only the classes you need:
+
+```php
+'include_complete_stubs' => [
+    \Illuminate\Http\Request::class,
+],
+```
+
+Use the class behind the alias or facade, not the facade itself.
+
 ### Automatic PHPDoc generation for macros and mixins
 
 This package can generate PHPDocs for macros and mixins which will be added to the `_ide_helper.php` file.

@@ -82,8 +82,9 @@ class Alias
 
         $this->valid = true;
         $this->completeStub = $config->get('ide-helper.include_complete_stubs', false);
-        if(is_array($this->completeStub)) {
-            $this->completeStub = in_array(ltrim($this->root, '\\'), $this->completeStub);
+        if (is_array($this->completeStub)) {
+            $completeStubs = array_map(fn ($class) => ltrim($class, '\\'), $this->completeStub);
+            $this->completeStub = in_array(ltrim($this->root, '\\'), $completeStubs, true);
         }
 
         $this->addClass($this->root);

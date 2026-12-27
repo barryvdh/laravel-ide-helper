@@ -13,6 +13,7 @@ namespace Barryvdh\LaravelIdeHelper\Console;
 
 use Barryvdh\LaravelIdeHelper\Contracts\ModelHookInterface;
 use Barryvdh\LaravelIdeHelper\Generator;
+use Barryvdh\LaravelIdeHelper\Method;
 use Barryvdh\LaravelIdeHelper\Parsers\PhpDocReturnTypeParser;
 use Barryvdh\Reflection\DocBlock;
 use Barryvdh\Reflection\DocBlock\Context;
@@ -1348,17 +1349,7 @@ class ModelsCommand extends Command
                 if (is_bool($default)) {
                     $default = $default ? 'true' : 'false';
                 } elseif (is_array($default)) {
-                    if (empty($default)) {
-                        $default = '[]';
-                    } else {
-                        $items = [];
-                        foreach ($default as $k => $v) {
-                            $items[] = is_string($k)
-                                ? var_export($k, true) . ' => ' . var_export($v, true)
-                                : var_export($v, true);
-                        }
-                        $default = '[' . implode(', ', $items) . ']';
-                    }
+                    $default = Method::exportArray($default);
                 } elseif (is_null($default)) {
                     $default = 'null';
                 } elseif (is_int($default) || is_float($default)) {

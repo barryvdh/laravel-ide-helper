@@ -265,6 +265,19 @@ DOC;
         $this->assertSame(['$id', '$columns = []'], $method->getParamsWithDefault(false));
     }
 
+    public function testArrayDefaultIsWrittenOnOneLine()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleClass::class);
+        $reflectionMethod = $reflectionClass->getMethod('findWithNestedDefault');
+
+        $method = new Method($reflectionMethod, $reflectionClass);
+
+        $this->assertSame(
+            ["\$options = [5 => 'x', 'nested' => [['a' => 1, 'b' => null], true], 'empty' => [], 'status' => \\" . PostStatus::class . '::Published]'],
+            $method->getParamsWithDefault(false)
+        );
+    }
+
     public function testObjectInitializerDefault()
     {
         $reflectionClass = new \ReflectionClass(ExampleClass::class);
@@ -315,6 +328,16 @@ class ExampleClass
     }
 
     public function findWithEmptyDefault($id, $columns = [])
+    {
+        return;
+    }
+
+    public function findWithNestedDefault($options = [
+        5 => 'x',
+        'nested' => [['a' => 1, 'b' => null], true],
+        'empty' => [],
+        'status' => PostStatus::Published,
+    ])
     {
         return;
     }

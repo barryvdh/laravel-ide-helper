@@ -35,12 +35,25 @@ class MetaCommandTest extends TestCase
                 })();
             });
 
+        $this->app->useLangPath(__DIR__ . '/lang');
+        $this->app['translator']->addNamespace('courier', __DIR__ . '/../MetaCommand/package/lang');
+
         $this->artisan('ide-helper:meta');
 
         // We're not testing the whole file, just some basic structure elements
         self::assertStringContainsString("namespace PHPSTORM_META {\n", $this->mockFilesystemOutput);
         self::assertStringContainsString("PhpStorm Meta file, to provide autocomplete information for PhpStorm\n", $this->mockFilesystemOutput);
         self::assertStringContainsString('override(', $this->mockFilesystemOutput);
+
+        // Translation keys of the app, of a package and of its published translations
+        self::assertStringContainsString("'app.title'", $this->mockFilesystemOutput);
+        self::assertStringContainsString("'courier::messages.mail.subject'", $this->mockFilesystemOutput);
+        self::assertStringContainsString("'courier::auth/passwords.reset'", $this->mockFilesystemOutput);
+        self::assertStringContainsString("'courier::messages.footer'", $this->mockFilesystemOutput);
+        self::assertStringNotContainsString('courier.en.messages', $this->mockFilesystemOutput);
+
+        // Keys that exist in more than one locale are only added once
+        self::assertSame(1, substr_count($this->mockFilesystemOutput, "'courier::messages.welcome'"));
     }
 
     public function testUnregisterAutoloader(): void

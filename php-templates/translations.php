@@ -1,107 +1,45 @@
 <?php
 
-function vsCodeGetTranslationsFromFile(Symfony\Component\Finder\SplFileInfo $file, $path, $namespace)
+function vsCodeGetTranslationKeysFromFile(Symfony\Component\Finder\SplFileInfo $file, $namespace): array
 {
     if ($file->getExtension() !== 'php') {
-        return null;
+        return [];
     }
 
-    $filePath = $file->getRealPath();
+    // en/auth/passwords.php has the locale "en" and the group "auth/passwords"
+    $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
+    [$lang, $group] = array_pad(explode('/', substr($relativePath, 0, -4), 2), 2, null);
 
-    $relativePath = trim(str_replace($path, '', $file->getPath()), DIRECTORY_SEPARATOR);
-    $lang = explode(DIRECTORY_SEPARATOR, $relativePath)[0] ?? null;
-
-    if (!$lang) {
-        return null;
+    if ($group === null) {
+        return [];
     }
 
-    $keyPath = str_replace($path . DIRECTORY_SEPARATOR . $lang . DIRECTORY_SEPARATOR, '', $filePath);
-    $keyWithSlashes = str_replace('.php', '', $keyPath);
-    $baseKey = str_replace(DIRECTORY_SEPARATOR, '.', $keyWithSlashes);
-
-    if ($namespace) {
-        $baseKey = "{$namespace}::{$baseKey}";
+    // lang/vendor has the published translations of packages, those are collected by their namespace
+    if (!$namespace && $lang === 'vendor') {
+        return [];
     }
+
+    $baseKey = $namespace ? "{$namespace}::{$group}" : $group;
 
     try {
-        $translations = require $filePath;
+        $translations = require $file->getPathname();
     } catch (Throwable $e) {
-        return null;
+        return [];
     }
 
     if (!is_array($translations)) {
-        return null;
+        return [];
     }
 
-    $fileLines = Illuminate\Support\Facades\File::lines($filePath);
-    $lines = [];
-    $inComment = false;
+    $keys = [];
 
-    foreach ($fileLines as $index => $line) {
-        $trimmed = trim($line);
-        if (str_starts_with($trimmed, '/*')) {
-            $inComment = true;
-        }
-        if ($inComment) {
-            if (str_ends_with($trimmed, '*/')) {
-                $inComment = false;
-            }
-            continue;
-        }
-        if (str_starts_with($trimmed, '//')) {
-            continue;
-        }
-        $lines[] = [$index + 1, $trimmed];
-    }
-
-    return [
-        'k' => $baseKey,
-        'la' => $lang,
-        'vs' => collect(Illuminate\Support\Arr::dot($translations))
-        ->map(
-            fn ($value, $dotKey) => vsCodeTranslationValue(
-                $dotKey,
-                $value,
-                str_replace(base_path(DIRECTORY_SEPARATOR), '', $filePath),
-                $lines
-            )
-        )
-            ->filter(),
-    ];
-}
-
-function vsCodeTranslationValue($key, $value, $file, $lines): ?array
-{
-    if (is_array($value)) {
-        return null;
-    }
-
-    $lineNumber = 1;
-    $keys = explode('.', $key);
-    $currentKey = array_shift($keys);
-
-    foreach ($lines as $line) {
-        if (
-            strpos($line[1], '"' . $currentKey . '"') !== false ||
-            strpos($line[1], "'" . $currentKey . "'") !== false
-        ) {
-            $lineNumber = $line[0];
-            $currentKey = array_shift($keys);
-        }
-
-        if ($currentKey === null) {
-            break;
+    foreach (Illuminate\Support\Arr::dot($translations) as $key => $value) {
+        if (!is_array($value)) {
+            $keys["{$baseKey}.{$key}"] = true;
         }
     }
 
-    return [
-        'v' => $value,
-        'p' => $file,
-        'li' => $lineNumber,
-        'pa' => preg_match_all("/\:([A-Za-z0-9_]+)/", $value, $matches)
-            ? $matches[1]
-            : [],
-    ];
+    return $keys;
 }
 
 function vscodeCollectTranslations(string $path, ?string $namespace = null)
@@ -112,9 +50,13 @@ function vscodeCollectTranslations(string $path, ?string $namespace = null)
         return collect();
     }
 
-    return collect(Illuminate\Support\Facades\File::allFiles($realPath))
-        ->map(fn ($file) => vsCodeGetTranslationsFromFile($file, $path, $namespace))
-        ->filter();
+    $keys = [];
+
+    foreach (Illuminate\Support\Facades\File::allFiles($realPath) as $file) {
+        $keys += vsCodeGetTranslationKeysFromFile($file, $namespace);
+    }
+
+    return collect($keys);
 }
 
 $loader = app('translator')->getLoader();
@@ -132,29 +74,10 @@ $default = collect($paths)->flatMap(
 );
 
 $namespaced = collect($namespaces)->flatMap(
-    fn ($path, $namespace) => vscodeCollectTranslations($path, $namespace)
+    fn ($path, $namespace) => collect($paths)
+        ->map(fn ($langPath) => "{$langPath}/vendor/{$namespace}")
+        ->prepend($path)
+        ->flatMap(fn ($path) => vscodeCollectTranslations($path, $namespace))
 );
 
-$final = [];
-
-foreach ($default->merge($namespaced) as $value) {
-    if (!isset($value['vs']) || !is_iterable($value['vs'])) {
-        continue;
-    }
-
-    foreach ($value['vs'] as $key => $v) {
-        $dotKey = "{$value['k']}.{$key}";
-
-        if (!isset($final[$dotKey])) {
-            $final[$dotKey] = [];
-        }
-
-        $final[$dotKey][$value['la']] = $v;
-
-        if ($value['la'] === Illuminate\Support\Facades\App::currentLocale()) {
-            $final[$dotKey]['default'] = $v;
-        }
-    }
-}
-
-return collect($final);
+return $default->merge($namespaced);

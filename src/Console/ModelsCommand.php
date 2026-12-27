@@ -1257,11 +1257,12 @@ class ModelsCommand extends Command
         $mixinClassName = null;
 
         if ($this->write_mixin) {
-            $prefix = $this->laravel['config']->get('ide-helper.force_fqn', false) ? "\\{$namespace}\\" : "";
+            $fqnPrefix = $namespace ? "\\{$namespace}\\" : '\\';
+            $prefix = $this->laravel['config']->get('ide-helper.force_fqn', false) ? $fqnPrefix : '';
             $phpdocMixin = new DocBlock($reflection, new Context($namespace));
-            // remove all mixin tags prefixed with IdeHelper
+            // remove all mixin tags prefixed with IdeHelper, with or without namespace
             foreach ($phpdocMixin->getTagsByName('mixin') as $tag) {
-                if (Str::startsWith($tag->getContent(), "{$prefix}IdeHelper")) {
+                if (Str::startsWith($tag->getContent(), ['IdeHelper', "{$fqnPrefix}IdeHelper"])) {
                     $phpdocMixin->deleteTag($tag);
                 }
             }

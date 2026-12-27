@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\AttributeGenerics\Models;
 
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\AttributeGenerics\Concerns\HasAddress;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Casts\Attribute as EloquentAttribute;
 use Illuminate\Database\Eloquent\Model;
 
 class Simple extends Model
 {
+    use HasAddress;
+
     /**
      * @return Attribute<array<string, mixed>, never>
      */

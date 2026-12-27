@@ -1472,10 +1472,6 @@ class ModelsCommand extends Command
 
         return $methods
             ->map(function ($type, $method) use ($documentedTypes) {
-                if (isset($documentedTypes[$method])) {
-                    return $documentedTypes[$method];
-                }
-
                 if ($type === null) {
                     $types = collect([]);
                 } elseif ($type instanceof \ReflectionUnionType) {
@@ -1489,12 +1485,40 @@ class ModelsCommand extends Command
                     $types = collect($this->extractReflectionTypes($type));
                 }
 
+                if (isset($documentedTypes[$method])) {
+                    return $this->qualifyDocumentedType($documentedTypes[$method], $types->all());
+                }
+
                 if ($type && $type->allowsNull()) {
                     $types->push('null');
                 }
 
                 return $types->join('|');
             });
+    }
+
+    /**
+     * The DocBlock only resolves imported classes. Use the native types to find the
+     * namespace of the others, e.g. for a class next to a trait in another namespace.
+     *
+     * @param array<int, string> $nativeTypes
+     */
+    protected function qualifyDocumentedType(string $documentedType, array $nativeTypes): string
+    {
+        foreach ($nativeTypes as $nativeType) {
+            // Skip builtin and intersection types
+            if (!preg_match('/^\\\\[\w\\\\]+$/', $nativeType)) {
+                continue;
+            }
+
+            $documentedType = preg_replace_callback(
+                '/(?<![\w\\\\$-])' . class_basename($nativeType) . '(?![\w\\\\-])/',
+                fn () => $nativeType,
+                $documentedType
+            );
+        }
+
+        return $documentedType;
     }
 
     /**

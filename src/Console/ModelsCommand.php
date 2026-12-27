@@ -1999,6 +1999,20 @@ class ModelsCommand extends Command
         if ($paramType = $parameter->getType()) {
             $types = $this->extractReflectionTypes($paramType);
 
+            if ($docType = $this->getParamTypeFromDocBlock($method, $parameter)) {
+                $nativeType = implode('|', $types);
+
+                if ($paramType->allowsNull()) {
+                    $nativeType = $this->withNull($nativeType);
+                    $docType = $this->withNull($docType);
+                }
+
+                // Type aliases and unrelated types can't be used, so only accept a more precise version of the native type
+                if ($this->isDocTypeRefiningNativeType($docType, $nativeType)) {
+                    return $docType;
+                }
+            }
+
             if ($model !== null) {
                 $types = array_map(
                     fn (string $type): string => str_starts_with($type, '\\')
@@ -2083,6 +2097,46 @@ class ModelsCommand extends Command
         // if we have a match on index 1
         // then we have found the type of the variable if not we return null
         return $type;
+    }
+
+    /**
+     * Get the type of a parameter from the PHPDoc @param tag naming it, which may be more
+     * precise than its native type (e.g. `array<string, int>` for `array`).
+     */
+    protected function getParamTypeFromDocBlock(\ReflectionMethod $method, \ReflectionParameter $parameter): ?string
+    {
+        if (!$method->getDocComment()) {
+            return null;
+        }
+
+        $context = $this->getDocBlockContext($method);
+        $phpdoc = new DocBlock($method, $context);
+
+        foreach ($phpdoc->getTagsByName('param') as $tag) {
+            if (!$tag instanceof Tag\ParamTag || $tag->getVariableName() !== '$' . $parameter->getName()) {
+                continue;
+            }
+
+            $types = array_filter($tag->getTypes(), fn (string $type) => $type !== '');
+            if ($types === []) {
+                return null;
+            }
+
+            return implode('|', array_map(function (string $type) use ($context) {
+                $typeParser = new PhpDocReturnTypeParser($type, $context->getNamespaceAliases());
+
+                return $typeParser->parse() ?? $type;
+            }, $types));
+        }
+
+        return null;
+    }
+
+    protected function withNull(string $type): string
+    {
+        $type = ltrim($type, '?');
+
+        return $type === 'mixed' || in_array('null', explode('|', $type), true) ? $type : $type . '|null';
     }
 
     protected function extractReflectionTypes(ReflectionType $reflection_type): array

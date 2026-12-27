@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Barryvdh\LaravelIdeHelper\Tests\Parsers;
 
 use Barryvdh\LaravelIdeHelper\Parsers\PhpDocReturnTypeParser;
+use Barryvdh\Reflection\DocBlock\Tag\ReturnTag;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -103,5 +104,43 @@ class PhpDocReturnTypeParserTest extends TestCase
                 null,
             ],
         ];
+    }
+
+    #[DataProvider('provideReturnTags')]
+    public function testCompleteReturnTagType(string $content, string $type, string $description): void
+    {
+        $tag = new ReturnTag('return', $content);
+
+        PhpDocReturnTypeParser::completeReturnTagType($tag);
+
+        $this->assertSame($type, $tag->getType());
+        $this->assertSame($description, $tag->getDescription());
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function provideReturnTags(): array
+    {
+        return [
+            'no spaces' => ['string|null The name', 'string|null', 'The name'],
+            'array shape' => ['array{a: int, b: string|null}', 'array{a: int, b: string|null}', ''],
+            'with description' => ['array{a: int}|null The value', 'array{a: int}|null', 'The value'],
+            'nested' => ['list<array{a: array{b: int}}> Rows', 'list<array{a: array{b: int}}>', 'Rows'],
+            'list of shapes' => ['array{a: int}[]', 'array{a: int}[]', ''],
+            'multiple lines' => ["array{\n    a: int,\n    b: int\n}", 'array{ a: int, b: int }', ''],
+            'quoted bracket' => ["array{a: '} x', b: int} Text", "array{a: '} x', b: int}", 'Text'],
+            'unbalanced' => ['array{a: int', '\\array{a:', 'int'],
+        ];
+    }
+
+    public function testResolveClassNamesSkipsKeysAndStrings(): void
+    {
+        $parser = new PhpDocReturnTypeParser('', ['Widget' => '\App\Widget']);
+
+        $this->assertSame(
+            "array{Widget: \App\Widget, Widget?: 'a Widget', type: \App\Widget::TYPE}",
+            $parser->resolveClassNames("array{Widget: Widget, Widget?: 'a Widget', type: Widget::TYPE}")
+        );
     }
 }

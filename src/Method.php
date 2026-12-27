@@ -11,6 +11,7 @@
 
 namespace Barryvdh\LaravelIdeHelper;
 
+use Barryvdh\LaravelIdeHelper\Parsers\PhpDocReturnTypeParser;
 use Barryvdh\Reflection\DocBlock;
 use Barryvdh\Reflection\DocBlock\Context;
 use Barryvdh\Reflection\DocBlock\Serializer as DocBlockSerializer;
@@ -82,7 +83,9 @@ class Method
         $this->getParameters($method);
 
         //Make the method static
-        $this->phpdoc->appendTag(Tag::createInstance('@static', $this->phpdoc));
+        if ($method->name !== '__construct') {
+            $this->phpdoc->appendTag(Tag::createInstance('@static', $this->phpdoc));
+        }
     }
 
     /**
@@ -331,6 +334,8 @@ class Method
             $this->return = null;
             return;
         }
+
+        PhpDocReturnTypeParser::completeReturnTagType($tag);
 
         // Get the expanded type
         $returnValue = $tag->getType();

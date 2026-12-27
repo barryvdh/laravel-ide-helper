@@ -31,6 +31,12 @@ $s3 = $s1 . $s2;
 namespace <?= $namespace === '__root' ? '' : trim($namespace, '\\') ?> {
     <?php foreach ($aliases as $alias) : ?>
 <?php echo trim($alias->getDocComment($s1)) . "\n{$s1}" . $alias->getClassType() ?> <?= $alias->getExtendsClass() ?><?php if ($alias->shouldExtendParentClass()): ?> extends <?= $alias->getParentClass() ?><?php endif; ?> {
+<?php if ($constructor = $alias->getConstructor()) : ?>
+<?= $s2 . trim($constructor->getDocComment($s2)) . "\n{$s2}" ?>public function __construct(<?= $constructor->getParamsWithDefault() ?>)
+        {
+        }
+
+<?php endif; ?>
         <?php foreach ($alias->getMethods() as $method) : ?>
 <?= trim($method->getDocComment($s2)) . "\n{$s2}" ?>public static function <?= $method->getName() ?>(<?= $method->getParamsWithDefault() ?>)
         {<?php if ($method->getDeclaringClass() !== $method->getRoot()) : ?>

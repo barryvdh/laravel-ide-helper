@@ -1649,7 +1649,12 @@ class ModelsCommand extends Command
                 return $localTypeAlias;
             }
 
-            $type = $phpdoc->getTagsByName('return')[0]->getType();
+            PhpDocReturnTypeParser::completeReturnTagType($returnTag);
+            $type = $returnTag->getType();
+
+            if (str_contains($type, '{')) {
+                $type = $typeParser->resolveClassNames($type);
+            }
         }
 
         return $type;

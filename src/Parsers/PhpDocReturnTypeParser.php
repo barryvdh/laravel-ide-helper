@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Barryvdh\LaravelIdeHelper\Parsers;
 
+use Barryvdh\Reflection\DocBlock\Tag\ReturnTag;
+
 class PhpDocReturnTypeParser
 {
     /**
@@ -54,11 +56,57 @@ class PhpDocReturnTypeParser
             return '';
         }
 
+        return $this->resolveClassNames($template);
+    }
+
+    /**
+     * Resolve the imported class names in a type, except for quoted strings and the keys of array shapes.
+     */
+    public function resolveClassNames(string $type): string
+    {
         return (string) preg_replace_callback(
-            '/\$[A-Za-z0-9_]+|[A-Za-z0-9_\\\\-]+/',
+            '/\'[^\']*\'|"[^"]*"|\$[A-Za-z0-9_]+|[A-Za-z0-9_\\\\-]++(?!\??:(?!:))/',
             fn (array $matches): string => $this->resolveClassName($matches[0]) ?? $matches[0],
-            $template
+            $type
         );
+    }
+
+    /**
+     * The return tag ends its type at the first space, which breaks types like `array{id: int}`.
+     * Move the part up to the matching closing bracket from the description back to the type.
+     */
+    public static function completeReturnTagType(ReturnTag $tag): void
+    {
+        $content = trim($tag->getContent());
+        $length = strlen($content);
+        $depth = 0;
+        $quote = null;
+
+        for ($i = 0; $i < $length; $i++) {
+            $character = $content[$i];
+
+            if ($quote !== null) {
+                $quote = $character === $quote ? null : $quote;
+            } elseif ($depth > 0 && ($character === '"' || $character === "'")) {
+                $quote = $character;
+            } elseif (str_contains('<([{', $character)) {
+                $depth++;
+            } elseif (str_contains('>)]}', $character)) {
+                $depth--;
+            } elseif ($depth === 0 && ctype_space($character)) {
+                break;
+            }
+        }
+
+        $type = substr($content, 0, $i);
+
+        // Leave types without spaces and types with unbalanced brackets as they are
+        if ($depth !== 0 || $quote !== null || !preg_match('/\s/', $type)) {
+            return;
+        }
+
+        $tag->setDescription(trim(substr($content, $i)));
+        $tag->setType((string) preg_replace('/\s+/', ' ', $type));
     }
 
     private function resolveClassName(string $className): ?string

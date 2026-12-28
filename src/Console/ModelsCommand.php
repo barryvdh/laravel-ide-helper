@@ -351,12 +351,18 @@ class ModelsCommand extends Command
 
                     $this->comment("Loading model '$name'", OutputInterface::VERBOSITY_VERBOSE);
 
-                    if (!$reflectionClass->IsInstantiable()) {
-                        // ignore abstract class or interface
-                        continue;
-                    }
+                    if ($reflectionClass->IsInstantiable()) {
+                        $model = $this->laravel->make($name);
+                    } else {
+                        // Abstract models cannot be instantiated, analyze an
+                        // anonymous subclass instead. Interfaces and abstract
+                        // models with abstract methods are still ignored.
+                        $model = $this->makeAbstractModel($reflectionClass);
 
-                    $model = $this->laravel->make($name);
+                        if ($model === null) {
+                            continue;
+                        }
+                    }
 
                     $this->connectionResolver?->resolve($model);
 
@@ -391,6 +397,73 @@ class ModelsCommand extends Command
         return $output;
     }
 
+    /**
+     * Create an instance of an abstract model class through an anonymous
+     * subclass, so its table, casts, relations and scopes can be analyzed
+     * like a concrete model. Returns null when the class is not an abstract
+     * model or declares abstract methods, which an empty subclass cannot
+     * implement.
+     */
+    protected function makeAbstractModel(ReflectionClass $reflectionClass): ?Model
+    {
+        if (!$reflectionClass->isAbstract() || $reflectionClass->isInterface()) {
+            return null;
+        }
+
+        foreach ($reflectionClass->getMethods() as $method) {
+            if ($method->isAbstract()) {
+                return null;
+            }
+        }
+
+        $className = $reflectionClass->getName();
+
+        // The class name is interpolated into eval(), only allow plain
+        // fully qualified class names.
+        if (!preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*(\\\\[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)*$/', $className)) {
+            return null;
+        }
+
+        // The anonymous subclass would derive its table, foreign key and
+        // morph class from its own generated name instead of the abstract
+        // model, so correct those when the model does not override them.
+        $methods = '';
+
+        if ($reflectionClass->getMethod('getForeignKey')->getDeclaringClass()->getName() === Model::class) {
+            $foreignKey = Str::snake($reflectionClass->getShortName())
+                . '_' . ($reflectionClass->getDefaultProperties()['primaryKey'] ?? 'id');
+            $methods .= 'public function getForeignKey() { return ' . var_export($foreignKey, true) . '; }';
+        }
+
+        if ($reflectionClass->getMethod('getMorphClass')->getDeclaringClass()->getName() !== $className) {
+            $methods .= 'public function getMorphClass() { return ' . var_export($className, true) . '; }';
+        }
+
+        /** @var Model $model */
+        $model = eval('return new class extends \\' . $className . ' { ' . $methods . ' };');
+
+        if (empty($reflectionClass->getDefaultProperties()['table'] ?? null)) {
+            $model->setTable(Str::snake(Str::pluralStudly($reflectionClass->getShortName())));
+        }
+
+        return $model;
+    }
+
+    /**
+     * The class name to use in generated phpDocs for a model instance. For
+     * the anonymous subclass of an abstract model this is the abstract
+     * model itself.
+     */
+    protected function getModelClassName(Model $model): string
+    {
+        $reflection = new ReflectionObject($model);
+
+        if ($reflection->isAnonymous() && $reflection->getParentClass() !== false) {
+            return $reflection->getParentClass()->getName();
+        }
+
+        return get_class($model);
+    }
 
     protected function loadModels()
     {
@@ -1166,7 +1239,7 @@ class ModelsCommand extends Command
             return $builder;
         }
 
-        return $builder . '|' . $this->getClassNameInDestinationFile($model, get_class($model));
+        return $builder . '|' . $this->getClassNameInDestinationFile($model, $this->getModelClassName($model));
     }
 
     /**
@@ -1334,7 +1407,17 @@ class ModelsCommand extends Command
                 $contents = str_replace($originalDoc, $modelDocComment, $contents);
             } else {
                 $replace = "{$modelDocComment}\n";
-                $pos = strpos($contents, "final class {$classname}") ?: strpos($contents, "class {$classname}");
+                $pos = strpos($contents, "class {$classname}");
+                // Include class modifiers (abstract, final, readonly) so the
+                // docblock is inserted before them instead of after them.
+                if (preg_match(
+                    '/\b(?:(?:abstract|final|readonly)\s+)+class\s+' . preg_quote($classname, '/') . '\b/',
+                    $contents,
+                    $matches,
+                    PREG_OFFSET_CAPTURE
+                )) {
+                    $pos = $matches[0][1];
+                }
                 if ($pos !== false) {
                     // If PHP 8 attributes (e.g. #[ObservedBy(...)]) precede the class
                     // declaration, insert the docblock before the first attribute so that
@@ -1422,7 +1505,7 @@ class ModelsCommand extends Command
      * Determine a model classes' collection type.
      *
      * @see http://laravel.com/docs/eloquent-collections#custom-collections
-     * @param string $className
+     * @param Model|string $className
      * @return string
      */
     protected function getCollectionClass($className)
@@ -1433,8 +1516,19 @@ class ModelsCommand extends Command
             return '\Illuminate\Database\Eloquent\Collection';
         }
 
-        /** @var Model $model */
-        $model = new $className();
+        if ($className instanceof Model) {
+            $model = $className;
+        } elseif ((new ReflectionClass($className))->isInstantiable()) {
+            /** @var Model $model */
+            $model = new $className();
+        } else {
+            $model = $this->makeAbstractModel(new ReflectionClass($className));
+
+            if ($model === null) {
+                return '\Illuminate\Database\Eloquent\Collection';
+            }
+        }
+
         return '\\' . get_class($model->newCollection());
     }
 
@@ -1790,7 +1884,8 @@ class ModelsCommand extends Command
             return;
         }
 
-        $modelName = get_class($model);
+        /** @var class-string<Model> $modelName */
+        $modelName = $this->getModelClassName($model);
 
 
         $traits = class_uses_recursive($modelName);
@@ -1819,7 +1914,7 @@ class ModelsCommand extends Command
      */
     protected function getCollectionMethods($model)
     {
-        $collectionClass = $this->getCollectionClass(get_class($model));
+        $collectionClass = $this->getCollectionClass($model);
 
         if ($collectionClass !== '\\' . \Illuminate\Database\Eloquent\Collection::class) {
             $collectionClassInModel = $this->getClassNameInDestinationFile($model, $collectionClass);
@@ -1985,6 +2080,12 @@ class ModelsCommand extends Command
         $reflection = $model instanceof ReflectionClass
             ? $model
             : new ReflectionObject($model);
+
+        // The anonymous subclass of an abstract model lives in this file,
+        // resolve names against the abstract model file instead.
+        if ($reflection->isAnonymous() && $reflection->getParentClass() !== false) {
+            $reflection = $reflection->getParentClass();
+        }
 
         $className = trim($className, '\\');
         $writingToExternalFile = !$this->write || $this->write_mixin;

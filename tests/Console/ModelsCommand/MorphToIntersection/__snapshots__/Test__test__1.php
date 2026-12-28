@@ -5,6 +5,23 @@ declare(strict_types=1);
 namespace Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\MorphToIntersection\Models;
 
 use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BaseModel newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BaseModel newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BaseModel query()
+ * @mixin \Eloquent
+ */
+abstract class BaseModel extends Model
+{
+}
+<?php
+
+declare(strict_types=1);
+
+namespace Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\MorphToIntersection\Models;
+
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**

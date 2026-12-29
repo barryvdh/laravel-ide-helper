@@ -6,8 +6,11 @@ namespace Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\PivotOnRelatedMo
 
 use Barryvdh\LaravelIdeHelper\Console\ModelsCommand;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\AbstractModelsCommand;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\PivotOnRelatedModel\Models\Pivots\RolePivot;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\PivotOnRelatedModel\Models\Pivots\TraitPivot;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\PivotOnRelatedModel\Models\Role;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\PivotOnRelatedModel\Models\User;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class Test extends AbstractModelsCommand
 {
@@ -31,8 +34,8 @@ class Test extends AbstractModelsCommand
 
         $this->assertSame(0, $tester->getStatusCode());
         $this->assertStringNotContainsString('Broken', $tester->getDisplay());
-        $this->assertStringContainsString('@property-read RolePivot|Pivot|null $pivot', $this->withoutNamespaces());
-        $this->assertStringContainsString('@property-read TraitPivot|null $grant', $this->withoutNamespaces());
+        $this->assertStringContainsString('@property-read \\' . RolePivot::class . '|\\' . Pivot::class . '|null $pivot', $this->mockFilesystemOutput);
+        $this->assertStringContainsString('@property-read \\' . TraitPivot::class . '|null $grant', $this->mockFilesystemOutput);
         $this->assertStringNotContainsString('class User', $this->mockFilesystemOutput);
     }
 
@@ -45,10 +48,5 @@ class Test extends AbstractModelsCommand
         ]);
 
         $this->assertStringNotContainsString('$pivot', $this->mockFilesystemOutput);
-    }
-
-    private function withoutNamespaces(): string
-    {
-        return preg_replace('/\\\\(?:\w+\\\\)+/', '', $this->mockFilesystemOutput);
     }
 }

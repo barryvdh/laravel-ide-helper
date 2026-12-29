@@ -347,6 +347,7 @@ class ModelsCommand extends Command
                 }
                 continue;
             }
+            $this->fileCache = [];
             $this->properties = [];
             $this->methods = [];
             $this->foreignKeyConstraintsColumns = [];
@@ -783,10 +784,7 @@ class ModelsCommand extends Command
                     if ($this->write_model_external_builder_methods) {
                         $this->writeModelExternalBuilderMethods($model);
                     }
-                } elseif (
-                    !method_exists('Illuminate\Database\Eloquent\Model', $method)
-                    && !Str::startsWith($method, 'get')
-                ) {
+                } else {
                     foreach ($this->getRelations($model, $reflection, $this->getRelationTypes()) as $relation => $relationObj) {
                         $comment = $this->getCommentFromDocBlock($reflection);
                         $relatedModel = $this->getClassNameInDestinationFile(
@@ -891,6 +889,16 @@ class ModelsCommand extends Command
      */
     protected function getRelations(Model $model, \ReflectionMethod $reflection, array $relationTypes, bool $warn = true): array
     {
+        $method = $reflection->getName();
+
+        if (
+            method_exists(Model::class, $method)
+            || str_starts_with($method, 'get')
+            || $reflection->getNumberOfParameters()
+        ) {
+            return [];
+        }
+
         //Use reflection to inspect the code, based on Illuminate/Support/SerializableClosure.php
         if ($returnType = $reflection->getReturnType()) {
             $type = $returnType instanceof ReflectionNamedType
@@ -927,10 +935,6 @@ class ModelsCommand extends Command
             $search = '$this->' . $relation . '(';
             if (stripos($code, $search) || in_array(ltrim($impl, '\\'), $returnTypes, true)) {
                 //Resolve the relation's model to a Relation object.
-                if ($reflection->getNumberOfParameters()) {
-                    continue;
-                }
-
                 // Adding constraints requires reading model properties which
                 // can cause errors. Since we don't need constraints we can
                 // disable them when we fetch the relation to avoid errors.
@@ -972,18 +976,23 @@ class ModelsCommand extends Command
         $pivotClasses = [];
 
         foreach ($models as $name) {
+            // Close the files of the previous model, as the number of open files is limited
+            $this->fileCache = [];
+
             try {
-                if (!is_subclass_of($name, Model::class) || !(new ReflectionClass($name))->isInstantiable()) {
+                if (!is_subclass_of($name, Model::class)) {
+                    continue;
+                }
+
+                $reflectionClass = new ReflectionClass($name);
+
+                if (!$reflectionClass->isInstantiable()) {
                     continue;
                 }
 
                 $model = $this->laravel->make($name);
 
-                foreach ((new ReflectionClass($name))->getMethods(\ReflectionMethod::IS_PUBLIC) as $reflection) {
-                    if (method_exists(Model::class, $reflection->getName()) || str_starts_with($reflection->getName(), 'get')) {
-                        continue;
-                    }
-
+                foreach ($reflectionClass->getMethods(\ReflectionMethod::IS_PUBLIC) as $reflection) {
                     foreach ($this->getRelations($model, $reflection, $relationTypes, false) as $relation) {
                         if ($relation instanceof BelongsToMany) {
                             $pivotClasses[get_class($relation->getRelated())][$relation->getPivotAccessor()][] = get_class($relation->newPivot());
@@ -1020,7 +1029,7 @@ class ModelsCommand extends Command
             );
 
             // The pivot is only set when the model is loaded through the relation
-            $this->setProperty($accessor, implode('|', $pivots) . '|null', true, false);
+            $this->setProperty($accessor, implode('|', $pivots), true, false, '', true);
         }
     }
 

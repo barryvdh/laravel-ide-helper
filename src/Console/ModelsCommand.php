@@ -150,6 +150,12 @@ class ModelsCommand extends Command
      * @var string[]
      */
     protected $foreignKeyConstraintsColumns = [];
+    /**
+     * The pivot classes of each accessor (e.g. `pivot`), by the related model that has the accessor.
+     *
+     * @var array<string, array<string, array<int, string>>>
+     */
+    protected $pivotClasses = [];
 
     /**
      * During initialization we use Laravels Date Facade to
@@ -316,8 +322,10 @@ class ModelsCommand extends Command
  */
 \n\n";
 
+        $allModels = $this->loadModels();
+
         if (empty($loadModels)) {
-            $models = $this->loadModels();
+            $models = $allModels;
         } else {
             $models = [];
             foreach ($loadModels as $model) {
@@ -330,6 +338,8 @@ class ModelsCommand extends Command
             $this->laravel['config']->get('ide-helper.ignored_models', [])
         );
 
+        $this->pivotClasses = $this->getPivotClasses(array_diff(array_unique(array_merge($allModels, $models)), $ignore));
+
         foreach ($models as $name) {
             if (in_array($name, $ignore)) {
                 if ($this->output->getVerbosity() >= OutputInterface::VERBOSITY_VERBOSE) {
@@ -337,6 +347,7 @@ class ModelsCommand extends Command
                 }
                 continue;
             }
+            $this->fileCache = [];
             $this->properties = [];
             $this->methods = [];
             $this->foreignKeyConstraintsColumns = [];
@@ -371,6 +382,7 @@ class ModelsCommand extends Command
                     }
 
                     $this->getPropertiesFromMethods($model);
+                    $this->getPivotProperties($model);
                     $this->getSoftDeleteMethods($model);
                     $this->getCollectionMethods($model);
                     $this->getFactoryMethods($model);
@@ -772,187 +784,252 @@ class ModelsCommand extends Command
                     if ($this->write_model_external_builder_methods) {
                         $this->writeModelExternalBuilderMethods($model);
                     }
-                } elseif (
-                    !method_exists('Illuminate\Database\Eloquent\Model', $method)
-                    && !Str::startsWith($method, 'get')
-                ) {
-                    //Use reflection to inspect the code, based on Illuminate/Support/SerializableClosure.php
-                    if ($returnType = $reflection->getReturnType()) {
-                        $type = $returnType instanceof ReflectionNamedType
-                            ? $returnType->getName()
-                            : (string)$returnType;
-                    } else {
-                        // php 7.x type or fallback to docblock
-                        $type = (string)$this->getReturnTypeFromDocBlock($reflection);
-                    }
+                } else {
+                    foreach ($this->getRelations($model, $reflection, $this->getRelationTypes()) as $relation => $relationObj) {
+                        $comment = $this->getCommentFromDocBlock($reflection);
+                        $relatedModel = $this->getClassNameInDestinationFile(
+                            $model,
+                            get_class($relationObj->getRelated())
+                        );
 
-                    $fileName = $reflection->getFileName();
-                    if (!isset($this->fileCache[$fileName])) {
-                        $this->fileCache[$fileName] = new \SplFileObject($fileName);
-                    }
-                    $file = $this->fileCache[$fileName];
-                    $file->seek($reflection->getStartLine() - 1);
+                        $relationReturnType = $this->getRelationReturnTypes()[$relation] ?? false;
 
-                    $lines = [];
-                    while ($file->key() < $reflection->getEndLine()) {
-                        $lines[] = $file->current();
-                        $file->next();
-                    }
-                    $code = implode('', $lines);
-                    $code = trim(preg_replace('/\s\s+/', '', $code));
-                    $begin = strpos($code, 'function(');
-                    $code = substr($code, $begin, strrpos($code, '}') - $begin + 1);
-
-                    // Compare every part of a union type, e.g. `HasMany|PostQueryBuilder`
-                    $returnTypes = array_map(fn ($part) => ltrim($part, '\\'), explode('|', (string)$type));
-
-                    foreach (
-                        $this->getRelationTypes() as $relation => $impl
-                    ) {
-                        $search = '$this->' . $relation . '(';
-                        if (stripos($code, $search) || in_array(ltrim($impl, '\\'), $returnTypes, true)) {
-                            //Resolve the relation's model to a Relation object.
-                            if ($reflection->getNumberOfParameters()) {
-                                continue;
+                        if (
+                            $relationReturnType === 'many' ||
+                            (
+                                !$relationReturnType &&
+                                str_contains(get_class($relationObj), 'Many')
+                            )
+                        ) {
+                            //Collection or array of models (because Collection is Arrayable)
+                            $relatedClass = '\\' . get_class($relationObj->getRelated());
+                            $collectionClass = $this->getCollectionClass($relatedClass);
+                            $collectionClassNameInModel = $this->getClassNameInDestinationFile(
+                                $model,
+                                $collectionClass
+                            );
+                            $collectionTypeHint = $this->getCollectionTypeHint($collectionClassNameInModel, $relatedModel);
+                            $this->setProperty(
+                                $method,
+                                $collectionTypeHint,
+                                true,
+                                null,
+                                $comment
+                            );
+                            if ($this->write_model_relation_count_properties) {
+                                $this->setProperty(
+                                    Str::snake($method) . '_count',
+                                    'int|null',
+                                    true,
+                                    false
+                                    // What kind of comments should be added to the relation count here?
+                                );
+                            }
+                            if ($this->write_model_relation_exists_properties) {
+                                $this->setProperty(
+                                    Str::snake($method) . '_exists',
+                                    'bool|null',
+                                    true,
+                                    false
+                                    // What kind of comments should be added to the relation count here?
+                                );
+                            }
+                        } elseif (
+                            $relationReturnType === 'morphTo' ||
+                            (
+                                !$relationReturnType &&
+                                $relation === 'morphTo'
+                            )
+                        ) {
+                            $matches = [];
+                            $returnType = $this->getReturnTypeFromDocBlock($reflection);
+                            if ($returnType !== null) {
+                                preg_match('/MorphTo<(?:contravariant\s+)?(.+?)(?:,|>)/i', $returnType, $matches);
                             }
 
-                            $comment = $this->getCommentFromDocBlock($reflection);
-                            // Adding constraints requires reading model properties which
-                            // can cause errors. Since we don't need constraints we can
-                            // disable them when we fetch the relation to avoid errors.
-                            $relationObj = Relation::noConstraints(function () use ($model, $reflection) {
-                                try {
-                                    $methodName = $reflection->getName();
-                                    return $model->$methodName();
-                                } catch (Throwable $e) {
-                                    $this->warn(sprintf('Error resolving relation model of %s:%s() : %s', get_class($model), $reflection->getName(), $e->getMessage()));
-
-                                    return null;
-                                }
-                            });
-
-                            if ($relationObj instanceof Relation) {
-                                $relatedModel = $this->getClassNameInDestinationFile(
-                                    $model,
-                                    get_class($relationObj->getRelated())
+                            // Model isn't specified because relation is polymorphic
+                            $this->setProperty(
+                                $method,
+                                $matches[1] ?? $this->getClassNameInDestinationFile($model, Model::class) . '|\Eloquent',
+                                true,
+                                null,
+                                $comment,
+                                $this->isMorphToRelationNullable($relationObj)
+                            );
+                        } else {
+                            //Single model is returned
+                            $this->setProperty(
+                                $method,
+                                $relatedModel,
+                                true,
+                                null,
+                                $comment,
+                                $this->isRelationNullable($relation, $relationObj)
+                            );
+                            if ($this->write_model_relation_exists_properties) {
+                                $this->setProperty(
+                                    Str::snake($method) . '_exists',
+                                    'bool|null',
+                                    true,
+                                    false
                                 );
-
-                                $relationReturnType = $this->getRelationReturnTypes()[$relation] ?? false;
-
-                                if (
-                                    $relationReturnType === 'many' ||
-                                    (
-                                        !$relationReturnType &&
-                                        str_contains(get_class($relationObj), 'Many')
-                                    )
-                                ) {
-                                    if ($relationObj instanceof BelongsToMany) {
-                                        $pivot = get_class($relationObj->newPivot());
-                                        if (!in_array($pivot, [Pivot::class, MorphPivot::class])) {
-                                            $pivot = $this->getClassNameInDestinationFile($model, $pivot);
-
-                                            if ($existingPivot = ($this->properties[$relationObj->getPivotAccessor()] ?? null)) {
-                                                $existingClasses = explode('|', $existingPivot['type']);
-
-                                                if (!in_array($pivot, $existingClasses)) {
-                                                    array_unshift($existingClasses, $pivot);
-                                                }
-                                            } else {
-                                                // No existing pivot property, so we need to add a null type
-                                                $existingClasses = [$pivot, 'null'];
-                                            }
-
-                                            // create a union type of all pivot classes
-                                            $unionType = implode('|', $existingClasses);
-
-                                            $this->setProperty(
-                                                $relationObj->getPivotAccessor(),
-                                                $unionType,
-                                                true,
-                                                false
-                                            );
-                                        }
-                                    }
-
-                                    //Collection or array of models (because Collection is Arrayable)
-                                    $relatedClass = '\\' . get_class($relationObj->getRelated());
-                                    $collectionClass = $this->getCollectionClass($relatedClass);
-                                    $collectionClassNameInModel = $this->getClassNameInDestinationFile(
-                                        $model,
-                                        $collectionClass
-                                    );
-                                    $collectionTypeHint = $this->getCollectionTypeHint($collectionClassNameInModel, $relatedModel);
-                                    $this->setProperty(
-                                        $method,
-                                        $collectionTypeHint,
-                                        true,
-                                        null,
-                                        $comment
-                                    );
-                                    if ($this->write_model_relation_count_properties) {
-                                        $this->setProperty(
-                                            Str::snake($method) . '_count',
-                                            'int|null',
-                                            true,
-                                            false
-                                            // What kind of comments should be added to the relation count here?
-                                        );
-                                    }
-                                    if ($this->write_model_relation_exists_properties) {
-                                        $this->setProperty(
-                                            Str::snake($method) . '_exists',
-                                            'bool|null',
-                                            true,
-                                            false
-                                            // What kind of comments should be added to the relation count here?
-                                        );
-                                    }
-                                } elseif (
-                                    $relationReturnType === 'morphTo' ||
-                                    (
-                                        !$relationReturnType &&
-                                        $relation === 'morphTo'
-                                    )
-                                ) {
-                                    $matches = [];
-                                    $returnType = $this->getReturnTypeFromDocBlock($reflection);
-                                    if ($returnType !== null) {
-                                        preg_match('/MorphTo<(?:contravariant\s+)?(.+?)(?:,|>)/i', $returnType, $matches);
-                                    }
-
-                                    // Model isn't specified because relation is polymorphic
-                                    $this->setProperty(
-                                        $method,
-                                        $matches[1] ?? $this->getClassNameInDestinationFile($model, Model::class) . '|\Eloquent',
-                                        true,
-                                        null,
-                                        $comment,
-                                        $this->isMorphToRelationNullable($relationObj)
-                                    );
-                                } else {
-                                    //Single model is returned
-                                    $this->setProperty(
-                                        $method,
-                                        $relatedModel,
-                                        true,
-                                        null,
-                                        $comment,
-                                        $this->isRelationNullable($relation, $relationObj)
-                                    );
-                                    if ($this->write_model_relation_exists_properties) {
-                                        $this->setProperty(
-                                            Str::snake($method) . '_exists',
-                                            'bool|null',
-                                            true,
-                                            false
-                                        );
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Get the relations defined by a method, by the name of the relation type (e.g. `belongsToMany`).
+     *
+     * @param array<string, string> $relationTypes
+     * @return array<string, Relation>
+     */
+    protected function getRelations(Model $model, \ReflectionMethod $reflection, array $relationTypes, bool $warn = true): array
+    {
+        $method = $reflection->getName();
+
+        if (
+            method_exists(Model::class, $method)
+            || str_starts_with($method, 'get')
+            || $reflection->getNumberOfParameters()
+        ) {
+            return [];
+        }
+
+        //Use reflection to inspect the code, based on Illuminate/Support/SerializableClosure.php
+        if ($returnType = $reflection->getReturnType()) {
+            $type = $returnType instanceof ReflectionNamedType
+                ? $returnType->getName()
+                : (string)$returnType;
+        } else {
+            // php 7.x type or fallback to docblock
+            $type = (string)$this->getReturnTypeFromDocBlock($reflection);
+        }
+
+        $fileName = $reflection->getFileName();
+        if (!isset($this->fileCache[$fileName])) {
+            $this->fileCache[$fileName] = new \SplFileObject($fileName);
+        }
+        $file = $this->fileCache[$fileName];
+        $file->seek($reflection->getStartLine() - 1);
+
+        $lines = [];
+        while ($file->key() < $reflection->getEndLine()) {
+            $lines[] = $file->current();
+            $file->next();
+        }
+        $code = implode('', $lines);
+        $code = trim(preg_replace('/\s\s+/', '', $code));
+        $begin = strpos($code, 'function(');
+        $code = substr($code, $begin, strrpos($code, '}') - $begin + 1);
+
+        // Compare every part of a union type, e.g. `HasMany|PostQueryBuilder`
+        $returnTypes = array_map(fn ($part) => ltrim($part, '\\'), explode('|', (string)$type));
+
+        $relations = [];
+
+        foreach ($relationTypes as $relation => $impl) {
+            $search = '$this->' . $relation . '(';
+            if (stripos($code, $search) || in_array(ltrim($impl, '\\'), $returnTypes, true)) {
+                //Resolve the relation's model to a Relation object.
+                // Adding constraints requires reading model properties which
+                // can cause errors. Since we don't need constraints we can
+                // disable them when we fetch the relation to avoid errors.
+                $relationObj = Relation::noConstraints(function () use ($model, $reflection, $warn) {
+                    try {
+                        $methodName = $reflection->getName();
+                        return $model->$methodName();
+                    } catch (Throwable $e) {
+                        if ($warn) {
+                            $this->warn(sprintf('Error resolving relation model of %s:%s() : %s', get_class($model), $reflection->getName(), $e->getMessage()));
+                        }
+
+                        return null;
+                    }
+                });
+
+                if ($relationObj instanceof Relation) {
+                    $relations[$relation] = $relationObj;
+                }
+            }
+        }
+
+        return $relations;
+    }
+
+    /**
+     * A pivot is only set on the related model of a relation, so the relations of all models are needed to find
+     * the pivots of a single model.
+     *
+     * @param array<int, string> $models
+     * @return array<string, array<string, array<int, string>>>
+     */
+    protected function getPivotClasses(array $models): array
+    {
+        $relationTypes = array_filter(
+            $this->getRelationTypes(),
+            fn (string $relationClass): bool => is_a($relationClass, BelongsToMany::class, true)
+        );
+        $pivotClasses = [];
+
+        foreach ($models as $name) {
+            // Close the files of the previous model, as the number of open files is limited
+            $this->fileCache = [];
+
+            try {
+                if (!is_subclass_of($name, Model::class)) {
+                    continue;
+                }
+
+                $reflectionClass = new ReflectionClass($name);
+
+                if (!$reflectionClass->isInstantiable()) {
+                    continue;
+                }
+
+                $model = $this->laravel->make($name);
+
+                foreach ($reflectionClass->getMethods(\ReflectionMethod::IS_PUBLIC) as $reflection) {
+                    foreach ($this->getRelations($model, $reflection, $relationTypes, false) as $relation) {
+                        if ($relation instanceof BelongsToMany) {
+                            $pivotClasses[get_class($relation->getRelated())][$relation->getPivotAccessor()][] = get_class($relation->newPivot());
+                        }
+                    }
+                }
+            } catch (Throwable $e) {
+                // Errors are reported when the docs of the model itself are generated
+                $this->comment("Could not find the pivots of '$name': " . $e->getMessage(), OutputInterface::VERBOSITY_VERBOSE);
+            }
+        }
+
+        return $pivotClasses;
+    }
+
+    /**
+     * @param Model $model
+     */
+    protected function getPivotProperties($model)
+    {
+        $defaultPivots = [Pivot::class, MorphPivot::class];
+
+        foreach ($this->pivotClasses[get_class($model)] ?? [] as $accessor => $pivotClasses) {
+            $customPivots = array_diff(array_unique($pivotClasses), $defaultPivots);
+
+            if ($customPivots === []) {
+                continue;
+            }
+
+            // Default pivots are part of the union, as a custom pivot doesn't describe the pivots of the other relations
+            $pivots = array_map(
+                fn (string $pivot): string => $this->getClassNameInDestinationFile($model, $pivot),
+                [...array_reverse($customPivots), ...array_intersect($defaultPivots, $pivotClasses)]
+            );
+
+            // The pivot is only set when the model is loaded through the relation
+            $this->setProperty($accessor, implode('|', $pivots), true, false, '', true);
         }
     }
 

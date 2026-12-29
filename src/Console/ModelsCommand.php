@@ -1932,7 +1932,11 @@ class ModelsCommand extends Command
         $reflectionType = $this->getReturnTypeFromReflection($methodReflection);
         $docBlockType = $this->getReturnTypeFromDocBlock($methodReflection);
 
-        if ($reflectionType === null || ($docBlockType !== null && $this->isDocTypeRefiningNativeType((string) $docBlockType, $reflectionType))) {
+        if (
+            $reflectionType === null
+            || ($docBlockType !== null && $this->isDocTypeRefiningNativeType((string) $docBlockType, $reflectionType))
+            || ($docBlockType !== null && $reflectionType === 'mixed|null' && $this->isResolvedDocType((string) $docBlockType))
+        ) {
             $reflectionType = $docBlockType;
         }
 
@@ -1965,6 +1969,36 @@ class ModelsCommand extends Command
         };
 
         return $docType !== $nativeType && $baseTypes($docType) === $baseTypes($nativeType);
+    }
+
+    /**
+     * Whether a PHPDoc type of a cast is still valid on the model: templates, type aliases and class names
+     * that could not be resolved only have a meaning in the cast itself.
+     */
+    protected function isResolvedDocType(string $docType): bool
+    {
+        if (in_array($docType, ['static', '$this'], true)) {
+            return true;
+        }
+
+        // Nullable shorthands and conditional types are not resolved, and `static` or `self` would become the model
+        if (preg_match('/[?$(]|\b(?:self|static)\b/', $docType)) {
+            return false;
+        }
+
+        preg_match_all('/[\\\\\w]+/', $docType, $matches);
+
+        foreach ($matches[0] as $name) {
+            $isResolved = str_starts_with($name, '\\')
+                ? class_exists($name) || interface_exists($name)
+                : !ctype_upper($name[0]); // Built-in types are lowercase, so this is an unresolved name
+
+            if (!$isResolved) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function getTypeInModel(object $model, ?string $type): ?string

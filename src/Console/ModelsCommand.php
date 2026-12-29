@@ -546,6 +546,19 @@ class ModelsCommand extends Command
             return null;
         }
 
+        // Hide nested types, as a null in e.g. `array{name: string|null}` says nothing about the type itself
+        $nestedTypes = [];
+        $outerType = preg_replace_callback(
+            '/<(?:[^<>]|(?R))*>|\{(?:[^{}]|(?R))*\}|\((?:[^()]|(?R))*\)|\'[^\']*\'/',
+            function (array $matches) use (&$nestedTypes): string {
+                $placeholder = '{' . count($nestedTypes) . '}';
+                $nestedTypes[$placeholder] = $matches[0];
+
+                return $placeholder;
+            },
+            $type
+        );
+
         $nullString = null;
 
         // Find instance of:
@@ -553,7 +566,7 @@ class ModelsCommand extends Command
         // B) '|null' followed by end of string or non-word character (like space or pipe)
         // This will find 'or null' instances at the beginning, middle or end of a type string,
         // but will exclude solo/pure null instances and null being part of a type's name (e.g. class 'Benull').
-        if (preg_match('/(?:(?:^|\W)(null\|))|(\|null(?:$|\W))/', $type, $matches) === 1) {
+        if (preg_match('/(?:(?:^|\W)(null\|))|(\|null(?:$|\W))/', $outerType, $matches) === 1) {
             $nullString = array_pop($matches);
         }
 
@@ -567,7 +580,7 @@ class ModelsCommand extends Command
         if ($isNullable) {
             $type = $this->wrapIntersectionType($type) . '|null';
         } else {
-            $type = str_replace($nullString, '', $type);
+            $type = strtr(str_replace($nullString, '', $outerType), $nestedTypes);
         }
 
         return $type;

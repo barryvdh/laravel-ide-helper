@@ -7,6 +7,7 @@ namespace Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCas
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CastableReturnsAnonymousCaster;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CastableReturnsCustomCaster;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CastableWithoutReturnType;
+use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CustomCasterWithArrayShapeDocblockReturn;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CustomCasterWithDocblockReturn;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CustomCasterWithDocblockReturnFqn;
 use Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CustomCasterWithGenericDocblockReturn;
@@ -35,6 +36,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property array|null $casted_property_with_return_nullable_primitive_and_nullable_column
  * @property array<string, int>|null $casted_property_with_return_generic_docblock
  * @property $casted_property_without_return
+ * @property array{id: int, name: string|null} $casted_property_with_array_shape_docblock
+ * @property array{id: int, name: string|null}|null $casted_property_with_array_shape_docblock_and_nullable_column
  * @property \Barryvdh\LaravelIdeHelper\Tests\Console\ModelsCommand\LaravelCustomCasts\Casts\CastedProperty $casted_property_with_param
  * @property SelfCastingCasterWithStaticDocblockReturn $casted_property_with_static_return_docblock
  * @property SelfCastingCasterWithThisDocblockReturn $casted_property_with_this_return_docblock
@@ -51,6 +54,8 @@ use Illuminate\Database\Eloquent\Model;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast whereCastedPropertyWithArrayShapeDocblock($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast whereCastedPropertyWithArrayShapeDocblockAndNullableColumn($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast whereCastedPropertyWithGenericCastable($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast whereCastedPropertyWithParam($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomCast whereCastedPropertyWithReturnDocblock($value)
@@ -82,6 +87,8 @@ class CustomCast extends Model
         'casted_property_with_return_nullable_primitive_and_nullable_column' => CustomCasterWithNullablePrimitiveReturn::class,
         'casted_property_with_return_generic_docblock' => CustomCasterWithGenericDocblockReturn::class,
         'casted_property_without_return' => CustomCasterWithoutReturnType::class,
+        'casted_property_with_array_shape_docblock' => CustomCasterWithArrayShapeDocblockReturn::class,
+        'casted_property_with_array_shape_docblock_and_nullable_column' => CustomCasterWithArrayShapeDocblockReturn::class,
         'casted_property_with_param' => CustomCasterWithParam::class . ':param',
         'casted_property_with_static_return_docblock' => SelfCastingCasterWithStaticDocblockReturn::class,
         'casted_property_with_this_return_docblock' => SelfCastingCasterWithThisDocblockReturn::class,

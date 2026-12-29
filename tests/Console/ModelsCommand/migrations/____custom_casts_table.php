@@ -19,6 +19,10 @@ class CustomCastsTable extends Migration
             $table->string('casted_property_with_return_nullable_primitive');
             $table->string('casted_property_with_return_nullable_primitive_and_nullable_column')->nullable();
             $table->string('casted_property_with_return_generic_docblock')->nullable();
+            $table->string('casted_property_with_return_mixed');
+            $table->string('casted_property_with_return_mixed_and_docblock')->nullable();
+            $table->string('casted_property_with_return_mixed_and_nested_template_docblock');
+            $table->string('casted_property_with_return_mixed_and_template_docblock');
             $table->string('casted_property_without_return');
             $table->string('casted_property_with_param');
             $table->string('casted_property_with_static_return_docblock');

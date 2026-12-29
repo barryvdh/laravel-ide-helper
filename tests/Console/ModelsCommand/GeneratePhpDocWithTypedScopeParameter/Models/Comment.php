@@ -331,4 +331,28 @@ class Comment extends Model
     {
         $query->where('type', $value);
     }
+
+    /**
+     * @comment Scope with required mixed parameter
+     */
+    protected function scopeTyped40(Builder $query, mixed $value)
+    {
+        $query->where('type', $value);
+    }
+
+    /**
+     * @comment Scope with optional mixed parameter and default null
+     */
+    protected function scopeTyped41(Builder $query, mixed $value = null)
+    {
+        $query->where('type', $value);
+    }
+
+    /**
+     * @comment Scope with required null parameter
+     */
+    protected function scopeTyped42(Builder $query, null $value)
+    {
+        $query->where('type', $value);
+    }
 }

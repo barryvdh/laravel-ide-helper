@@ -2074,7 +2074,8 @@ class ModelsCommand extends Command
 
             $type = implode('|', $types);
 
-            if ($paramType->allowsNull()) {
+            // `?mixed` and `?null` are invalid, as these types already include null
+            if ($paramType->allowsNull() && !in_array($type, ['mixed', 'null'], true)) {
                 // Use ?Type syntax only for single named types, not for intersection types
                 if (count($types) == 1 && !str_starts_with($type, '(')) {
                     $type = '?' . $type;

@@ -51,6 +51,9 @@ use Illuminate\Database\Eloquent\Model;
  * @method static Builder<static>|Comment typed37(\Illuminate\Database\Eloquent\Collection<int, Comment>|string $value) Scope with a union parameter mixing a generic class and a scalar typed by its PHPDoc
  * @method static Builder<static>|Comment typed38(array $value) Scope with a type alias as PHPDoc type
  * @method static Builder<static>|Comment typed39(string $value) Scope with a PHPDoc type that contradicts the native type
+ * @method static Builder<static>|Comment typed40(mixed $value) Scope with required mixed parameter
+ * @method static Builder<static>|Comment typed41(mixed $value = null) Scope with optional mixed parameter and default null
+ * @method static Builder<static>|Comment typed42(null $value) Scope with required null parameter
  * @mixin \Eloquent
  */
 class Comment extends Model
@@ -373,6 +376,30 @@ class Comment extends Model
      * @param array<int, string> $value
      */
     protected function scopeTyped39(Builder $query, string $value)
+    {
+        $query->where('type', $value);
+    }
+
+    /**
+     * @comment Scope with required mixed parameter
+     */
+    protected function scopeTyped40(Builder $query, mixed $value)
+    {
+        $query->where('type', $value);
+    }
+
+    /**
+     * @comment Scope with optional mixed parameter and default null
+     */
+    protected function scopeTyped41(Builder $query, mixed $value = null)
+    {
+        $query->where('type', $value);
+    }
+
+    /**
+     * @comment Scope with required null parameter
+     */
+    protected function scopeTyped42(Builder $query, null $value)
     {
         $query->where('type', $value);
     }

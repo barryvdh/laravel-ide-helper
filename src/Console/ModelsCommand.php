@@ -1299,6 +1299,9 @@ class ModelsCommand extends Command
 
         $serializer = new DocBlockSerializer();
         $docComment = $serializer->getDocComment($phpdoc);
+        // Keep generated model docblocks compatible with Laravel Pint's
+        // phpdoc formatting by removing empty lines immediately after /**.
+        $docComment = preg_replace('/^(\/\*\*)\n(?:\s*\*\s*\n)+/', '$1\n', $docComment);
         $mixinClassName = null;
 
         if ($this->write_mixin) {

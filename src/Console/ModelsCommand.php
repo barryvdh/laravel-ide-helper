@@ -1770,6 +1770,11 @@ class ModelsCommand extends Command
      */
     protected function getSoftDeleteMethods($model)
     {
+        // The SoftDeletes trait already declares these methods, with the same `Builder<static>` return type.
+        if (!$this->write_model_in_builder_return_types) {
+            return;
+        }
+
         $traits = class_uses_recursive($model);
         if (in_array('Illuminate\\Database\\Eloquent\\SoftDeletes', $traits)) {
             $type = $this->getMethodType($model, \Illuminate\Database\Eloquent\Builder::class);

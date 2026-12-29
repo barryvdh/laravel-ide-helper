@@ -230,7 +230,7 @@ If for some reason it's undesired to have them generated (one for each column), 
 
 Query methods (`query()`, `newQuery()`, `newModelQuery()`), scopes, magic `where*` methods, soft delete methods and dedicated Eloquent builder methods are documented with a return type of e.g. `Builder<static>|Post`, so IDEs can suggest scopes when chaining.
 
-Static analysis tools like Larastan prefer the docblock over their own type inference, which turns the result into `Post|Builder<Post>`. You can write only the builder type (e.g. `Builder<static>`) by setting the config `write_model_in_builder_return_types` to `false`.
+Static analysis tools like Larastan prefer the docblock over their own type inference, which turns the result into `Post|Builder<Post>`. You can write only the builder type (e.g. `Builder<static>`) by setting the config `write_model_in_builder_return_types` to `false`. The soft delete methods are then left out, because Laravel's `SoftDeletes` trait already documents them with that type.
 
 #### Magic `*_count` and `*_exists` properties
 

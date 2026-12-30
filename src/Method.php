@@ -461,7 +461,7 @@ class Method
         $parentClass = $reflectionMethod->getDeclaringClass()->getParentClass();
 
         //Get either a parent or the interface
-        if ($parentClass) {
+        if ($parentClass && $parentClass->hasMethod($reflectionMethod->getName())) {
             $method = $parentClass->getMethod($reflectionMethod->getName());
         } else {
             $method = $reflectionMethod->getPrototype();

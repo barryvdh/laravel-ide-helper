@@ -303,6 +303,38 @@ DOC;
         $this->assertSame('$status = \\' . PostStatus::class . '::Published', $method->getParamsWithDefault(true));
         $this->assertSame(['$status = \\' . PostStatus::class . '::Published'], $method->getParamsWithDefault(false));
     }
+
+    /**
+     * Test that the docs of an interface are found when the class also has a parent without that method
+     */
+    public function testInheritDocFromInterfaceOfChildClass()
+    {
+        $reflectionClass = new \ReflectionClass(ExampleChildClass::class);
+        $method = new Method($reflectionClass->getMethod('findName'), $reflectionClass);
+
+        $output = <<<'DOC'
+/**
+ * Find a name.
+ *
+ * @param int $id The ID
+ * @return string|null
+ * @static
+ */
+DOC;
+
+        $this->assertSame($output, $method->getDocComment(''));
+    }
+}
+
+interface ExampleInterface
+{
+    /**
+     * Find a name.
+     *
+     * @param int $id The ID
+     * @return string|null
+     */
+    public function findName($id);
 }
 
 class ExampleClass
@@ -367,6 +399,17 @@ class ExampleClass
     }
 
     public function setStatus(PostStatus $status = PostStatus::Published)
+    {
+        return;
+    }
+}
+
+class ExampleChildClass extends ExampleClass implements ExampleInterface
+{
+    /**
+     * {@inheritdoc}
+     */
+    public function findName($id)
     {
         return;
     }

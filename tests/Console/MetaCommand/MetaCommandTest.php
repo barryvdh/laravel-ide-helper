@@ -133,6 +133,36 @@ class MetaCommandTest extends TestCase
         self::assertSame(array_merge($current, [$appended]), spl_autoload_functions());
     }
 
+    public function testBindingsAreWrittenWithBeforeResolvingCallbacks(): void
+    {
+        // The container now calls is_subclass_of() for everything it resolves, like 'request' and 'routes'
+        $this->app->beforeResolving(stdClass::class, function () {
+        });
+
+        $this->runMetaCommand();
+
+        self::assertStringContainsString("'url' => \Illuminate\Routing\UrlGenerator::class,", $this->mockFilesystemOutput);
+        self::assertStringContainsString("'redirect' => \Illuminate\Routing\Redirector::class,", $this->mockFilesystemOutput);
+        // The URL generator still works after the command.
+        self::assertSame($this->app['router']->getRoutes(), $this->app['routes']);
+        self::assertStringEndsWith('/home', $this->app['url']->to('home'));
+    }
+
+    public function testClassChecksDoNotThrow(): void
+    {
+        $this->app->bind('checks-missing-class', function () {
+            self::assertFalse(class_exists('Missing\\ClassName'));
+            self::assertFalse(is_subclass_of('Missing\\ClassName', stdClass::class));
+            self::assertFalse(is_a('Missing\\ClassName', stdClass::class, true));
+
+            return new stdClass();
+        });
+
+        $this->runMetaCommand();
+
+        self::assertStringContainsString("'checks-missing-class' => \stdClass::class,", $this->mockFilesystemOutput);
+    }
+
     public function testConfigKeysUseRelativeBasePath(): void
     {
         $this->mockConfigsTemplate([

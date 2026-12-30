@@ -26,6 +26,7 @@ class AdvancedCastsTable extends Migration
             $table->string('cast_to_as_collection');
             $table->string('cast_to_as_enum_collection');
             $table->string('cast_to_as_array_object');
+            $table->string('cast_to_as_stringable_nullable')->nullable();
         });
     }
 }

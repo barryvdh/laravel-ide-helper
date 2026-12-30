@@ -28,8 +28,17 @@ use Illuminate\Contracts\Database\Eloquent\Castable;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsBinary;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsEncryptedCollection;
+use Illuminate\Database\Eloquent\Casts\AsEnumArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Casts\AsFluent;
+use Illuminate\Database\Eloquent\Casts\AsHtmlString;
+use Illuminate\Database\Eloquent\Casts\AsStringable;
+use Illuminate\Database\Eloquent\Casts\AsUri;
+use Illuminate\Database\Eloquent\Casts\AsVector;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -82,6 +91,22 @@ class ModelsCommand extends Command
         'morphMany' => MorphMany::class,
         'morphToMany' => MorphToMany::class,
         'morphedByMany' => MorphToMany::class,
+    ];
+
+    /**
+     * The types of the values of Laravel's own casts, as their `get()` methods have no return type.
+     */
+    protected const CAST_TYPES = [
+        AsArrayObject::class => '\Illuminate\Database\Eloquent\Casts\ArrayObject<array-key, mixed>',
+        AsBinary::class => 'string',
+        AsEncryptedArrayObject::class => '\Illuminate\Database\Eloquent\Casts\ArrayObject<array-key, mixed>',
+        AsEnumArrayObject::class => '\Illuminate\Database\Eloquent\Casts\ArrayObject',
+        AsEnumCollection::class => '\Illuminate\Support\Collection',
+        AsFluent::class => '\Illuminate\Support\Fluent',
+        AsHtmlString::class => '\Illuminate\Support\HtmlString',
+        AsStringable::class => '\Illuminate\Support\Stringable',
+        AsUri::class => '\Illuminate\Support\Uri',
+        AsVector::class => 'array<int, float>',
     ];
 
     /**
@@ -499,7 +524,7 @@ class ModelsCommand extends Command
                     // In case of an optional custom cast parameter , only evaluate
                     // the `$type` until the `:`
                     $type = strtok($type, ':');
-                    $realType = class_exists($type) ? ('\\' . $type) : 'mixed';
+                    $realType = self::CAST_TYPES[$type] ?? (class_exists($type) ? ('\\' . $type) : 'mixed');
                     $this->setProperty($name, null, true, true);
 
                     $params = strtok(':');
@@ -514,16 +539,16 @@ class ModelsCommand extends Command
                 continue;
             }
 
-            if (Str::startsWith($type, AsCollection::class)) {
+            if (Str::startsWith($type, [AsCollection::class, AsEncryptedCollection::class])) {
                 $realType = $this->getTypeInModel($model, $params[0] ?? null) ?: '\Illuminate\Support\Collection';
                 $relatedModel = $this->getTypeInModel($model, $params[1] ?? null);
-                if ($relatedModel) {
+                // The items can also be mapped with a callback like `Map@make`, which is not a type
+                if ($relatedModel && !Str::contains($relatedModel, '@')) {
                     $realType = $this->getCollectionTypeHint($realType, $relatedModel);
                 }
             }
 
-            if (Str::startsWith($type, AsEnumCollection::class)) {
-                $realType = '\Illuminate\Support\Collection';
+            if (Str::startsWith($type, [AsEnumCollection::class, AsEnumArrayObject::class])) {
                 $relatedModel = $this->getTypeInModel($model, $params[0] ?? null);
                 if ($relatedModel) {
                     $realType = $this->getCollectionTypeHint($realType, $relatedModel);

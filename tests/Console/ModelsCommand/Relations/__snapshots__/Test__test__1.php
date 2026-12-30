@@ -17,8 +17,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read bool|null $not_null_column_with_foreign_key_constraint_exists
  * @property-read BelongsToVariation|null $notNullColumnWithNoForeignKeyConstraint
  * @property-read bool|null $not_null_column_with_no_foreign_key_constraint_exists
+ * @property-read BelongsToVariation $notNullColumnWithNoForeignKeyConstraintWithDefault
+ * @property-read bool|null $not_null_column_with_no_foreign_key_constraint_with_default_exists
  * @property-read BelongsToVariation|null $nullableColumnWithForeignKeyConstraint
  * @property-read bool|null $nullable_column_with_foreign_key_constraint_exists
+ * @property-read BelongsToVariation $nullableColumnWithForeignKeyConstraintWithDefault
+ * @property-read bool|null $nullable_column_with_foreign_key_constraint_with_default_exists
+ * @property-read BelongsToVariation|null $nullableColumnWithForeignKeyConstraintWithDefaultDisabled
+ * @property-read bool|null $nullable_column_with_foreign_key_constraint_with_default_disabled_exists
  * @property-read BelongsToVariation|null $nullableColumnWithNoForeignKeyConstraint
  * @property-read bool|null $nullable_column_with_no_foreign_key_constraint_exists
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BelongsToVariation newModelQuery()
@@ -51,6 +57,21 @@ class BelongsToVariation extends Model
     public function nullableColumnWithNoForeignKeyConstraint(): BelongsTo
     {
         return $this->belongsTo(self::class, 'nullable_column_with_no_foreign_key_constraint');
+    }
+
+    public function notNullColumnWithNoForeignKeyConstraintWithDefault(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'not_null_column_with_no_foreign_key_constraint')->withDefault();
+    }
+
+    public function nullableColumnWithForeignKeyConstraintWithDefault(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'nullable_column_with_foreign_key_constraint')->withDefault(['name' => 'Guest']);
+    }
+
+    public function nullableColumnWithForeignKeyConstraintWithDefaultDisabled(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'nullable_column_with_foreign_key_constraint')->withDefault(false);
     }
 }
 <?php
@@ -164,6 +185,7 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @property-read Simple|null $relationMorphOne
  * @property-read bool|null $relation_morph_one_exists
  * @property-read Model|\Eloquent|null $relationMorphTo
+ * @property-read Model|\Eloquent $relationMorphToWithDefault
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Simple> $relationMorphedByMany
  * @property-read int|null $relation_morphed_by_many_count
  * @property-read bool|null $relation_morphed_by_many_exists
@@ -227,6 +249,11 @@ class Simple extends Model
     public function relationMorphTo(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    public function relationMorphToWithDefault(): MorphTo
+    {
+        return $this->morphTo()->withDefault();
     }
 
     public function relationMorphOne(): MorphOne

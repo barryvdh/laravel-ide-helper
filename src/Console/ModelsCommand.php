@@ -966,13 +966,15 @@ class ModelsCommand extends Command
      */
     protected function isRelationNullable(string $relation, Relation $relationObj): bool
     {
-        $reflectionObj = new ReflectionObject($relationObj);
+        if ($this->hasDefaultModel($relationObj)) {
+            return false;
+        }
 
         if (in_array($relation, ['hasOne', 'hasOneThrough', 'morphOne'], true)) {
-            $defaultProp = $reflectionObj->getProperty('withDefault');
-
-            return !$defaultProp->getValue($relationObj);
+            return true;
         }
+
+        $reflectionObj = new ReflectionObject($relationObj);
 
         if (!$reflectionObj->hasProperty('foreignKey')) {
             return false;
@@ -1000,6 +1002,21 @@ class ModelsCommand extends Command
         }
 
         return false;
+    }
+
+    /**
+     * Check whether the relation returns a default model instead of null, via ->withDefault()
+     *
+     * @param Relation $relationObj
+     *
+     * @return bool
+     */
+    protected function hasDefaultModel(Relation $relationObj): bool
+    {
+        $reflectionObj = new ReflectionObject($relationObj);
+
+        return $reflectionObj->hasProperty('withDefault')
+            && (bool) $reflectionObj->getProperty('withDefault')->getValue($relationObj);
     }
 
     /**
@@ -1068,6 +1085,10 @@ class ModelsCommand extends Command
      */
     protected function isMorphToRelationNullable(Relation $relationObj): bool
     {
+        if ($this->hasDefaultModel($relationObj)) {
+            return false;
+        }
+
         $reflectionObj = new ReflectionObject($relationObj);
 
         if (!$reflectionObj->hasProperty('foreignKey')) {

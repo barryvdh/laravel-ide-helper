@@ -200,7 +200,9 @@ class MetaCommand extends Command
             // expect the autoloader to return gracefully when the class doesn't exist.
             // Throwing here would break libraries that use class_exists() to check for
             // optional dependencies (e.g. Doctrine ORM checking for removed classes).
-            $existsFunctions = ['class_exists', 'interface_exists', 'trait_exists', 'enum_exists'];
+            // The same goes for is_subclass_of() and is_a(). The container calls is_subclass_of()
+            // with names like 'request' and 'routes' when there is a beforeResolving() callback.
+            $existsFunctions = ['class_exists', 'interface_exists', 'trait_exists', 'enum_exists', 'is_subclass_of', 'is_a'];
             foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3) as $frame) {
                 if (isset($frame['function']) && in_array($frame['function'], $existsFunctions, true)) {
                     return;

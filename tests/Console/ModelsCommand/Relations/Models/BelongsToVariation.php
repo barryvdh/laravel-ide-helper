@@ -28,4 +28,19 @@ class BelongsToVariation extends Model
     {
         return $this->belongsTo(self::class, 'nullable_column_with_no_foreign_key_constraint');
     }
+
+    public function notNullColumnWithNoForeignKeyConstraintWithDefault(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'not_null_column_with_no_foreign_key_constraint')->withDefault();
+    }
+
+    public function nullableColumnWithForeignKeyConstraintWithDefault(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'nullable_column_with_foreign_key_constraint')->withDefault(['name' => 'Guest']);
+    }
+
+    public function nullableColumnWithForeignKeyConstraintWithDefaultDisabled(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'nullable_column_with_foreign_key_constraint')->withDefault(false);
+    }
 }

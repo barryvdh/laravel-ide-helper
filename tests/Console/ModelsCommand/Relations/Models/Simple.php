@@ -61,6 +61,11 @@ class Simple extends Model
         return $this->morphTo();
     }
 
+    public function relationMorphToWithDefault(): MorphTo
+    {
+        return $this->morphTo()->withDefault();
+    }
+
     public function relationMorphOne(): MorphOne
     {
         return $this->morphOne(Simple::class, 'relationMorphTo');
